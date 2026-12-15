@@ -1,0 +1,204 @@
+// Gathers the events on the phone, in the background, while the person already sees the last ones:
+// 1. every site's listing (fast: the cards), merged as each page arrives;
+// 2. the details of events not seen before (sectors, venue, description);
+// 3. coordinates of venues known only by name;
+// 4. who is really famous.
+// Everything is kept, so the next time only new events cost anything.
+import 'dart:async';
+
+import 'event.dart';
+import 'fame.dart';
+import 'geo.dart';
+import 'merge.dart';
+import 'net.dart';
+import 'parse.dart';
+import 'sources/clube.dart';
+import 'sources/futebol.dart';
+import 'sources/source.dart';
+import 'sources/sympla.dart';
+import 'sources/uhuu.dart';
+import 'store.dart';
+
+final allSources = <EventSource>[Sympla(), Uhuu(), Clube(), Futebol()];
+
+/// Big clubs: any of their matches is a famous event.
+final _bigClubs = RegExp(r'gr[eê]mio|internacional', caseSensitive: false);
+const _noFameLookup = {'gastronomia', 'outros', 'esporte'};
+
+/// Derived fields from what the site gave: performers, discounts, sectors, opening act, price.
+void enrich(Event e) {
+  if (e.performers.isEmpty) e.performers = performers(e.title);
+  final d = discounts([e.description, e.rules ?? ''].join('\n'), e.tickets);
+  e
+    ..meia = d.meia
+    ..idoso = d.idoso
+    ..solidario = d.solidario
+    ..pcd = d.pcd
+    ..sectors = sectors(e.tickets)
+    ..opening = openingAct(e.description);
+  final prices = [for (final t in e.tickets) if (t.price != null && t.price! > 0) t.price!];
+  if (prices.isNotEmpty) e.priceFrom = prices.reduce((a, b) => a < b ? a : b);
+  if (e.isFree) e.priceFrom = 0;
+  if (e.category == 'futebol') {
+    final big = e.performers.where(_bigClubs.hasMatch).firstOrNull;
+    e.famous = big != null || (e.league != null && e.league != 'Gauchão');
+    e.famousName = big;
+    e.fameChecked = true;
+  }
+}
+
+class Collector {
+  Collector(this.store, {Net? net, List<EventSource>? sources})
+      : net = net ?? Net(),
+        sources = sources ?? allSources {
+    fame = Fame(this.net, store);
+    geo = Geo(this.net, store);
+  }
+
+  final Store store;
+  final Net net;
+  final List<EventSource> sources;
+  late final Fame fame;
+  late final Geo geo;
+
+  bool running = false;
+  /// Sites that failed in the last run (name → error), shown in Settings.
+  final failures = <String, String>{};
+
+  /// The events to show: not over, one per real event.
+  List<Event> visible() {
+    final live = [for (final e in store.events) if (!e.isOver) Event.fromJson(e.toJson())];
+    final out = dedupe(live)..sort((a, b) => a.start.compareTo(b.start));
+    return out;
+  }
+
+  /// Runs a refresh, calling `changed` (at most a few times a second) whenever something new shows.
+  Future<void> refresh(void Function() changed) async {
+    if (running) return;
+    running = true;
+    var dirty = false;
+    final tick = Timer.periodic(const Duration(milliseconds: 600), (_) {
+      if (dirty) {
+        dirty = false;
+        changed();
+      }
+    });
+    void touch() => dirty = true;
+    try {
+      store.events.removeWhere((e) => e.isOver);
+      final byId = {for (final e in store.events) e.id: e};
+      final seen = <String>{};
+      final complete = <String>{};
+      failures.clear();
+
+      // 1. listings, all sites at once
+      await Future.wait([
+        for (final s in sources)
+          () async {
+            try {
+              await for (final batch in s.list(net)) {
+                for (final e in batch) {
+                  seen.add(e.id);
+                  final old = byId[e.id];
+                  if (old == null) {
+                    enrich(e);
+                    byId[e.id] = e;
+                    store.events.add(e);
+                  } else if (!old.detailed) {
+                    old
+                      ..image = old.image ?? e.image
+                      ..image2 = old.image2 ?? e.image2
+                      ..title = e.title
+                      ..start = e.start
+                      ..priceFrom = e.priceFrom ?? old.priceFrom
+                      ..soldOut = e.soldOut;
+                  } else {
+                    old
+                      ..soldOut = e.soldOut
+                      ..image ??= e.image;
+                  }
+                }
+                touch();
+              }
+              complete.add(s.name);
+            } catch (err) {
+              failures[s.name] = '$err';
+            }
+          }(),
+      ]);
+      // events a site no longer lists were cancelled or sold off: drop them (only for sites that answered)
+      store.events.removeWhere((e) => !seen.contains(e.id) && complete.contains(_sourceOf(e)));
+      store.updatedAt = DateTime.now();
+      touch();
+      unawaited(store.save());
+
+      // 2. details of new events
+      final pending = [for (final e in store.events) if (!e.detailed && !e.isOver) e];
+      final drop = <Event>{};
+      await forEachLimit(pending, 3, (e) async {
+        final src = sources.firstWhere((s) => s.name == _sourceOf(e), orElse: () => sources.first);
+        final keep = await src.details(net, e);
+        if (!keep) {
+          drop.add(e);
+        } else {
+          e.detailed = true;
+          enrich(e);
+        }
+        touch();
+      });
+      store.events.removeWhere(drop.contains);
+      unawaited(store.save());
+
+      // 3. venues by name
+      for (final e in [...store.events]) {
+        if (!e.venue.located) await geo.locate(e.venue);
+      }
+      touch();
+
+      // 4. fame
+      for (final e in [...store.events]) {
+        if (e.fameChecked || _noFameLookup.contains(e.category)) continue;
+        for (final p in e.performers.take(2)) {
+          final why = await fame.why(p);
+          if (why != null) {
+            e
+              ..famous = true
+              ..famousName = p;
+            break;
+          }
+        }
+        e.fameChecked = true;
+        touch();
+      }
+      await store.save();
+    } finally {
+      tick.cancel();
+      running = false;
+      changed();
+    }
+  }
+
+  /// Details of one event right now (the person opened it before the background got to it).
+  Future<Event?> detailsNow(String id) async {
+    final e = store.events.where((x) => x.id == id).firstOrNull;
+    if (e == null) return null;
+    if (!e.detailed) {
+      final src = sources.firstWhere((s) => s.name == _sourceOf(e), orElse: () => sources.first);
+      if (await src.details(net, e)) {
+        e.detailed = true;
+        enrich(e);
+        await geo.locate(e.venue);
+        unawaited(store.save());
+      }
+    }
+    return e;
+  }
+
+  String _sourceOf(Event e) => switch (e.id.split('-').first) {
+        'sympla' || 'bileto' => 'Sympla',
+        'uhuu' => 'Uhuu',
+        'clube' => 'Clube do Ingresso',
+        'futebol' => 'Futebol',
+        final other => other,
+      };
+}

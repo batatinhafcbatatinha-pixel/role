@@ -1,0 +1,201 @@
+// What ticket sites write in free text, turned into fields: half price, seniors, "1 kg of food"
+// tickets, accessibility (PCD), the opening act, the category and who performs.
+import 'event.dart';
+
+const _accents = {
+  'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', //
+  'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i', 'ó': 'o', 'ò': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o', //
+  'ú': 'u', 'ù': 'u', 'û': 'u', 'ü': 'u', 'ç': 'c', 'ñ': 'n',
+};
+
+/// Lowercase without accents, for matching.
+String fold(String? s) {
+  if (s == null) return '';
+  final b = StringBuffer();
+  for (final r in s.toLowerCase().runes) {
+    final c = String.fromCharCode(r);
+    b.write(_accents[c] ?? c);
+  }
+  return b.toString();
+}
+
+const _entities = {'amp': '&', 'lt': '<', 'gt': '>', 'quot': '"', 'apos': "'", 'nbsp': ' '};
+
+/// HTML to readable plain text: paragraphs and list items become lines.
+String htmlToText(String? html) {
+  if (html == null || html.isEmpty) return '';
+  var s = html
+      .replaceAll(RegExp(r'<(script|style)[\s\S]*?</\1>', caseSensitive: false), '')
+      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+      .replaceAll(RegExp(r'</(p|div|li|h[1-6]|tr)>', caseSensitive: false), '\n')
+      .replaceAll(RegExp(r'<li[^>]*>', caseSensitive: false), '• ')
+      .replaceAll(RegExp(r'<[^>]+>'), '');
+  s = s.replaceAllMapped(RegExp(r'&(#\d+|#x[0-9a-fA-F]+|\w+);'), (m) {
+    final e = m[1]!;
+    if (e.startsWith('#x') || e.startsWith('#X')) return String.fromCharCode(int.parse(e.substring(2), radix: 16));
+    if (e.startsWith('#')) return String.fromCharCode(int.parse(e.substring(1)));
+    return _entities[e.toLowerCase()] ?? m[0]!;
+  });
+  return s
+      .replaceAll(RegExp(r'[ \t ]+'), ' ')
+      .replaceAll(RegExp(r' *\n *'), '\n')
+      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+      .trim();
+}
+
+/// "R$ 1.234,56" → 1234.56
+double? brl(String? s) {
+  final m = RegExp(r'R\$\s*([\d.]+(?:,\d{1,2})?)').firstMatch(s ?? '');
+  return m == null ? null : double.parse(m[1]!.replaceAll('.', '').replaceAll(',', '.'));
+}
+
+/// What kind of ticket a sector name is: inteira, meia, idoso, solidario, pcd or outro.
+String ticketKind(String name) {
+  final n = fold(name);
+  if (RegExp(r'solidari|social|\bkg\b|quilo|kilo|alimento|doacao').hasMatch(n)) return 'solidario';
+  if (RegExp(r'idoso|60\+|senior|melhor idade').hasMatch(n)) return 'idoso';
+  if (RegExp(r'\bpcd\b|deficien|cadeirante|acessivel').hasMatch(n)) return 'pcd';
+  if (RegExp(r'meia|estudante|professor|jovem|50%').hasMatch(n)) return 'meia';
+  if (RegExp(r'cortesia|convite').hasMatch(n)) return 'outro';
+  return 'inteira';
+}
+
+/// The sector part of a ticket name: "Pista - Meia-entrada" → "Pista".
+String sectorName(String name) {
+  final cut = name.split(RegExp(r'\s+[-–|/]\s+|\s*\(')).first.trim();
+  return cut.isEmpty ? name.trim() : cut;
+}
+
+final _openingRe = [
+  RegExp(r'show de abertura(?: com| de| fica por conta d[aeo]s?)?\s*[:\-–]?\s*([^\n.;!]{2,60})', caseSensitive: false),
+  RegExp(r'abertura(?: do show)?\s+(?:com|de|fica por conta d[aeo]s?|:)\s*([^\n.;!]{2,60})', caseSensitive: false),
+  RegExp(r'(?:abrindo a noite|abre a noite|abre o show)\s*(?:com|:)?\s*([^\n.;!]{2,60})', caseSensitive: false),
+];
+
+/// The opening act, if the text names one (not "abertura da casa/dos portões").
+String? openingAct(String? text) {
+  for (final re in _openingRe) {
+    for (final m in re.allMatches(text ?? '')) {
+      final v = m[1]!.trim().replaceAll(RegExp(r'\s+'), ' ').replaceAll(RegExp(r'[,:\-–]+$'), '').trim();
+      final f = fold(v);
+      if (RegExp(r'^(da casa|dos portoes|das portas|dos port|da bilheteria|\d|as \d)').hasMatch(f) || RegExp(r'\d{1,2}h').hasMatch(f)) continue;
+      if (f.split(' ').length > 8) continue;
+      return v;
+    }
+  }
+  return null;
+}
+
+double _round(double v) => (v * 100).round() / 100;
+
+/// Discounts and access from the ticket list and the description.
+({Offer? meia, Offer? idoso, Offer? solidario, Offer? pcd}) discounts(String text, List<Ticket> tickets) {
+  final t = fold(text);
+  double? cheapest(String kind) {
+    final ps = [for (final k in tickets) if (k.price != null && ticketKind(k.name) == kind) k.price!];
+    return ps.isEmpty ? null : ps.reduce((a, b) => a < b ? a : b);
+  }
+
+  final full = cheapest('inteira');
+  final half = full != null ? _round(full / 2) : null;
+
+  final meiaPrice = cheapest('meia');
+  final meiaText = RegExp(r'meia[- ]entrada|50% de desconto').hasMatch(t);
+  final meia = meiaPrice != null || meiaText ? Offer(price: meiaPrice ?? half) : null;
+
+  final idosoPrice = cheapest('idoso');
+  final idosoText = RegExp(r'idos[oa]s?|60 anos|superior a 60|acima de 60').hasMatch(t);
+  final idoso = idosoPrice != null || idosoText ? Offer(price: idosoPrice ?? meia?.price ?? half) : null;
+
+  final kg = RegExp(r'(\d+(?:[.,]\d+)?)\s*(?:kg|quilos?|kilos?)\s*(?:de\s*)?(?:alimentos?|ra[cç][aã]o)').firstMatch(t);
+  final solidarioText = kg != null || RegExp(r'alimento nao perecivel|ingresso solidario|meia solidaria|ingresso social').hasMatch(t);
+  final solidarioPrice = cheapest('solidario');
+  final solidario = solidarioPrice != null || solidarioText
+      ? Offer(price: solidarioPrice, note: kg != null ? '+ ${kg[1]!.replaceAll('.', ',')} kg de alimento não perecível' : 'com doação de alimento')
+      : null;
+
+  final pcdTicket = tickets.any((k) => ticketKind(k.name) == 'pcd');
+  final pcdText = RegExp(r'\bpcd\b|pessoas? com deficiencia|cadeirantes?|acessibilidade|acessivel|libras|mobilidade reduzida').hasMatch(t);
+  final pcd = pcdTicket || pcdText ? Offer(price: cheapest('pcd')) : null;
+
+  return (meia: meia, idoso: idoso, solidario: solidario, pcd: pcd);
+}
+
+/// Sectors: one row per sector with full and half price when both exist.
+List<Sector> sectors(List<Ticket> tickets) {
+  final rows = <String, Sector>{};
+  for (final t in tickets) {
+    if (t.price == null) continue;
+    final kind = ticketKind(t.name);
+    if (kind == 'outro') continue;
+    final name = sectorName(t.name);
+    final row = rows.putIfAbsent(name, () => Sector(name));
+    if (kind == 'inteira') {
+      row.inteira = row.inteira == null ? t.price : (t.price! < row.inteira! ? t.price : row.inteira);
+    } else if (kind == 'meia') {
+      row.meia = row.meia == null ? t.price : (t.price! < row.meia! ? t.price : row.meia);
+    } else {
+      row.outros.add((kind, t.name, t.price!));
+    }
+  }
+  final list = rows.values.toList();
+  list.sort((a, b) => (a.inteira ?? a.meia ?? 1e9).compareTo(b.inteira ?? b.meia ?? 1e9));
+  return list;
+}
+
+final _categoryWords = <(String, RegExp)>[
+  ('futebol', RegExp(r'futebol|x gremio|gremio x|x inter\b|inter x|gre-nal|grenal|brasileirao|libertadores')),
+  ('comedia', RegExp(r'stand[- ]?up|comedia|humor|humorista|comediante|risada|improviso')),
+  ('circo', RegExp(r'circo|circus|circense|cirque|palhaco')),
+  ('infantil', RegExp(r'infantil|kids|crianca|turma da|patrulha canina|galinha pintadinha|mundo bita')),
+  ('teatro', RegExp(r'teatro|espetaculo|musical|peca|ballet|bale|danca|opera')),
+  ('festa', RegExp(r'festa|reveillon|balada|\bdj\b|rave|baile|carnaval|bloco')),
+  ('show', RegExp(r'show|turne|tour|ao vivo|acustico|orquestra|sinfonica|banda|cantor|cantora|festival|concerto|tributo|cover')),
+];
+
+/// One category from a site category and the title.
+String category(String? siteCategory, String title) {
+  final sc = fold(siteCategory);
+  final t = fold(title);
+  if (RegExp(r'stand-up|humor|comedia').hasMatch(sc)) return 'comedia';
+  if (sc.contains('infantil')) return 'infantil';
+  if (RegExp(r'teatro|espetaculo|danca').hasMatch(sc)) return 'teatro';
+  if (sc.contains('esporte') && t.contains('futebol')) return 'futebol';
+  for (final (c, re) in _categoryWords) {
+    if (re.hasMatch(t)) return c;
+  }
+  if (RegExp(r'show|musica|festa').hasMatch(sc)) return sc.contains('festa') && !t.contains('show') ? 'festa' : 'show';
+  if (sc.contains('esporte')) return 'esporte';
+  if (sc.contains('gastronomia')) return 'gastronomia';
+  return 'outros';
+}
+
+/// Courses, talks, religion, business: not a night out.
+bool unwanted(String? siteCategory, String title) {
+  final sc = fold(siteCategory);
+  final t = fold(title);
+  return RegExp(r'curso|workshop|congresso|palestra|seminario|religi|empreendedor|negocios|saude|tecnologia|educacao|online').hasMatch(sc) ||
+      RegExp(r'\bcurso\b|workshop|palestra|congresso|seminario|imersao|mentoria|treinamento|capacitacao|webinar|retiro').hasMatch(t);
+}
+
+final _noise = RegExp(
+    r"\b(show|shows|turne|tour|ao vivo|acustico|apresenta|convida|em porto alegre|porto alegre|poa|rs|ingressos?|novo|nova|especial|edicao|pre[- ]venda|lote|20\d\d|celebra|comemora|\d+ anos)\b");
+
+/// Who performs, guessed from the title: "Skank - Turnê de Despedida | Porto Alegre" → ["Skank"].
+List<String> performers(String title) {
+  final head = title.split(RegExp(r'\s+[-–—|:•]\s+|\s*[|:•]\s*|\s+-\s*|,\s*(?=\d)')).first;
+  final parts = head.split(RegExp(r'\s+(?:e|&|\+|x|vs\.?|feat\.?|ft\.?|com|part\.?)\s+|\s*\+\s*|\s*/\s*', caseSensitive: false));
+  final out = <String>[];
+  for (final p in [head, ...parts]) {
+    final v = p.replaceAll(RegExp(r'\(.*?\)|\[.*?\]'), ' ').replaceAll(RegExp(r'[“”"«»]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final f = fold(v).replaceAll(_noise, ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (f.length < 3 || RegExp(r'^\d+$').hasMatch(f)) continue;
+    final words = v.split(' ').where((w) {
+      final fw = fold(w).replaceAll(RegExp(r"[^a-z0-9' ]"), '');
+      return fw.replaceAll("'", '').isNotEmpty && f.contains(fw);
+    });
+    final name = words.join(' ').trim();
+    if (name.length >= 3 && !out.any((o) => fold(o) == fold(name))) out.add(name);
+  }
+  return out.take(4).toList();
+}

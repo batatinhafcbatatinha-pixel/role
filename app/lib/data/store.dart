@@ -1,0 +1,81 @@
+// Everything the app keeps on the phone, in one JSON file: the events, the fame and venue caches,
+// the events the person clicked to buy, and the settings. No account, nothing leaves the phone.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path_provider/path_provider.dart';
+
+import 'event.dart';
+
+class Store {
+  Store._(this._file);
+  final File? _file;
+
+  List<Event> events = [];
+  Map<String, Map<String, Object?>> fame = {};
+  Map<String, List<dynamic>?> venues = {};
+  /// Clicked to buy: event (as it was), when, and on which site.
+  List<Map<String, Object?>> clicked = [];
+  Map<String, Object?> settings = {};
+  DateTime? updatedAt;
+
+  /// An in-memory store, for tests.
+  factory Store.memory() => Store._(null);
+
+  static Future<Store> open() async {
+    final dir = await getApplicationSupportDirectory();
+    final s = Store._(File('${dir.path}/role.json'));
+    await s._load();
+    return s;
+  }
+
+  Future<void> _load() async {
+    final f = _file;
+    if (f == null || !await f.exists()) return;
+    try {
+      final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+      events = [for (final e in (j['events'] as List? ?? [])) Event.fromJson(Map<String, dynamic>.from(e))];
+      fame = {for (final e in (j['fame'] as Map? ?? {}).entries) e.key as String: Map<String, Object?>.from(e.value)};
+      venues = {for (final e in (j['venues'] as Map? ?? {}).entries) e.key as String: e.value as List?};
+      clicked = [for (final c in (j['clicked'] as List? ?? [])) Map<String, Object?>.from(c)];
+      settings = Map<String, Object?>.from(j['settings'] ?? {});
+      updatedAt = j['updatedAt'] != null ? DateTime.tryParse(j['updatedAt']) : null;
+    } catch (_) {
+      // a broken file starts over: everything here can be collected again
+    }
+  }
+
+  Future<void>? _saving;
+  bool _again = false;
+
+  /// Writes the file (atomically); calls during a write are folded into one more write.
+  Future<void> save() async {
+    final f = _file;
+    if (f == null) return;
+    if (_saving != null) {
+      _again = true;
+      return _saving;
+    }
+    _saving = () async {
+      do {
+        _again = false;
+        final body = jsonEncode({
+          'events': [for (final e in events) e.toJson()],
+          'fame': fame,
+          'venues': venues,
+          'clicked': clicked,
+          'settings': settings,
+          'updatedAt': updatedAt?.toIso8601String(),
+        });
+        final tmp = File('${f.path}.tmp');
+        await tmp.writeAsString(body, flush: true);
+        await tmp.rename(f.path);
+      } while (_again);
+    }();
+    try {
+      await _saving;
+    } finally {
+      _saving = null;
+    }
+  }
+}

@@ -1,0 +1,41 @@
+import 'package:intl/intl.dart';
+
+import 'data/event.dart';
+
+final _day = DateFormat("EEE, d 'de' MMM", 'pt_BR');
+final _longDay = DateFormat("EEEE, d 'de' MMMM 'de' y", 'pt_BR');
+final _money = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$', decimalDigits: 2);
+final _moneyRound = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$', decimalDigits: 0);
+
+/// Shown in Porto Alegre time whatever the phone's zone.
+DateTime local(DateTime d) => d.toUtc().subtract(const Duration(hours: 3));
+
+String hour(DateTime d) {
+  final l = local(d);
+  return l.minute == 0 ? '${l.hour}h' : '${l.hour}h${l.minute.toString().padLeft(2, '0')}';
+}
+
+/// "sáb, 20 de mar · 21h", or "hoje · 21h" / "amanhã · 21h".
+String when(DateTime d) {
+  final l = local(d);
+  final today = local(DateTime.now());
+  final days = DateTime(l.year, l.month, l.day).difference(DateTime(today.year, today.month, today.day)).inDays;
+  final day = switch (days) { 0 => 'hoje', 1 => 'amanhã', _ => _day.format(l).replaceAll('.', '') };
+  return '$day · ${hour(d)}';
+}
+
+String longWhen(DateTime d) {
+  final s = _longDay.format(local(d));
+  return '${s[0].toUpperCase()}${s.substring(1)} · ${hour(d)}';
+}
+
+String money(double v) => v == v.roundToDouble() ? _moneyRound.format(v) : _money.format(v);
+
+/// The card's price line.
+String priceLine(Event e) {
+  if (e.isFree || e.priceFrom == 0) return 'Grátis';
+  if (e.priceFrom == null) return 'Preço no site';
+  return 'a partir de ${money(e.priceFrom!)}';
+}
+
+String distance(double km) => km < 1 ? '${(km * 1000).round()} m' : '${km.toStringAsFixed(km < 10 ? 1 : 0).replaceAll('.', ',')} km';

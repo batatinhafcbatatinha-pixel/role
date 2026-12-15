@@ -1,0 +1,170 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:role/data/collector.dart';
+import 'package:role/data/event.dart';
+import 'package:role/data/merge.dart';
+import 'package:role/data/parse.dart';
+import 'package:role/data/sources/clube.dart';
+import 'package:role/data/sources/sympla.dart';
+import 'package:role/data/sources/uhuu.dart';
+import 'package:role/data/turbo.dart';
+
+Event ev(String title, String start, {List<Source>? sources, List<Ticket>? tickets, Venue? venue}) => Event(
+      id: title,
+      title: title,
+      category: 'show',
+      start: DateTime.parse(start),
+      sources: sources,
+      tickets: tickets,
+      venue: venue,
+      performers: performers(title),
+    );
+
+void main() {
+  test('html to text', () {
+    expect(htmlToText('<p>Show &amp; festa</p><p>Abertura&nbsp;20h</p>'), 'Show & festa\nAbertura 20h');
+  });
+
+  test('brl', () {
+    expect(brl('a partir de R\$ 1.234,50'), 1234.5);
+    expect(brl('R\$130,00'), 130);
+    expect(brl('grátis'), null);
+  });
+
+  test('ticket kinds and sector names', () {
+    expect(ticketKind('Pista - Meia-entrada'), 'meia');
+    expect(ticketKind('Ingresso Solidário (+1kg de alimento)'), 'solidario');
+    expect(ticketKind('Cadeira Idoso'), 'idoso');
+    expect(ticketKind('Área PCD'), 'pcd');
+    expect(ticketKind('Pista Premium - Inteira'), 'inteira');
+    expect(sectorName('Pista Premium - Meia-entrada'), 'Pista Premium');
+  });
+
+  test('opening act, never the doors time', () {
+    expect(openingAct('Abertura da casa: 20h00. Show de abertura: Fresno.'), 'Fresno');
+    expect(openingAct('Abertura dos portões às 19h'), null);
+    expect(openingAct('A abertura fica por conta da banda Tchê Garotos'), 'banda Tchê Garotos');
+  });
+
+  test('discounts from tickets and text', () {
+    final d = discounts('Idosos têm 50% de desconto. Ingresso solidário mediante 1 kg de alimento não perecível. Acesso para cadeirantes.', const [
+      Ticket('Pista - Inteira', 200),
+      Ticket('Pista - Meia-entrada', 100),
+      Ticket('Pista - Solidário', 120),
+    ]);
+    expect(d.meia?.price, 100);
+    expect(d.idoso?.price, 100);
+    expect(d.solidario?.price, 120);
+    expect(d.solidario?.note, contains('1 kg'));
+    expect(d.pcd, isNotNull);
+    final none = discounts('Show imperdível', const [Ticket('Único', 80)]);
+    expect([none.meia, none.idoso, none.solidario, none.pcd], everyElement(isNull));
+  });
+
+  test('sectors pair full and half price', () {
+    final s = sectors(const [Ticket('Pista - Inteira', 200), Ticket('Pista - Meia', 100), Ticket('Camarote - Inteira', 400)]);
+    expect([for (final r in s) (r.name, r.inteira, r.meia)], [('Pista', 200.0, 100.0), ('Camarote', 400.0, null)]);
+  });
+
+  test('categories and unwanted events', () {
+    expect(category('stand-up-comedy', 'Thiago Ventura - Novo show'), 'comedia');
+    expect(category('', 'Grêmio x Inter'), 'futebol');
+    expect(category('', 'Circo Tihany'), 'circo');
+    expect(category('show-musica-festa', 'Skank - Turnê de Despedida'), 'show');
+    expect(unwanted('cursos-e-workshops', 'Oficina'), isTrue);
+    expect(unwanted('', 'Workshop de fotografia'), isTrue);
+    expect(unwanted('show-musica-festa', 'Skank'), isFalse);
+  });
+
+  test('performers from titles', () {
+    expect(performers('Skank - Turnê de Despedida | Porto Alegre'), ['Skank']);
+    expect(performers("Guns N' Roses em Porto Alegre"), ["Guns N' Roses"]);
+    expect(performers('Thiago Ventura: Novo Show'), ['Thiago Ventura']);
+    expect(performers('Grêmio x Internacional'), contains('Internacional'));
+  });
+
+  test('one card per real event, with every site', () {
+    final a = ev('Paula Fernandes - 30 & Poucos Anos', '2027-03-20T00:00:00Z',
+        sources: [const Source('Sympla', 's')], tickets: [const Ticket('x', 1)], venue: Venue(lat: 1, lng: 1));
+    final b = ev('PAULA FERNANDES 30 E POUCOS ANOS', '2027-03-20T00:30:00Z', sources: [const Source('Uhuu', 'u')]);
+    final c = ev('PAULA FERNANDES 30 E POUCOS ANOS', '2027-03-21T00:30:00Z', sources: [const Source('Uhuu', 'u2')]);
+    expect(sameEvent(a, b), isTrue);
+    expect(sameEvent(a, c), isFalse, reason: 'another day is another show');
+    final merged = dedupe([b, a, c]);
+    expect(merged, hasLength(2));
+    expect(merged.firstWhere((e) => e.tickets.isNotEmpty).sources.map((s) => s.site), ['Sympla', 'Uhuu']);
+  });
+
+  test('turbo-stream decoding', () {
+    final d = decodeTurbo('[{"_1":2},"events",[3],{"_4":5,"_6":-5},"id","d-1","price"]');
+    expect(d, {
+      'events': [
+        {'id': 'd-1', 'price': null}
+      ]
+    });
+  });
+
+  test('a real Sympla listing page gives cards', () {
+    final f = File('test/sympla_page.txt');
+    final d = decodeTurbo(f.readAsStringSync());
+    final cards = findAll(d, (o) => o['id'] is String && RegExp(r'^[bd]-\d+$').hasMatch(o['id'] as String) && o['path'] is String);
+    final events = [for (final c in cards) ?Sympla.card(c)];
+    expect(events.length, greaterThan(10));
+    expect(events.every((e) => e.sources.single.url.startsWith('https://')), isTrue);
+    expect(events.where((e) => e.id.startsWith('bileto-')).every((e) => e.detailed), isTrue);
+    expect(findAll(d, (o) => o.containsKey('totalPages')).first['total'], 331);
+  });
+
+  test('uhuu page', () {
+    expect(uhuuDate('19 de Março de 2027', 'às 21:00'), DateTime.parse('2027-03-20T00:00:00Z'));
+    const html = '''<meta property="og:image" content="https://img/x.jpg"><h1 class="event-title">Paula Fernandes - 30 &amp; Poucos Anos</h1> <span class="event-category">Show</span>
+    <div class="event-buy-box" id="buy-box"> <div class="event-details"> <i class="icon-clock"></i> <p> <strong>19 de Março de 2027 </strong> <br> às 21:00 </p> </div>
+    <div class="event-details"> <i class="icon-app-ticket"></i> <p> Ingressos a partir de <strong>R\$ 130,00</strong> em até 12x </p> </div>
+    <div class="event-details"> <i class="icon-pin"></i> <div> <p> <strong id="pageEventLocal">Teatro do Bourbon Country</strong> <br> Porto Alegre/RS </p> <a href="https://www.google.com/maps/place/-30.0212278,-51.1630881" class="btn-outline">Ver</a></div></div></div>
+    <div class="tabs-navigation-wrapper"></div><div class="tabs-content-item sobre active"><p>Abertura da casa: 20h00</p></div><div class="tabs-content-item beneficios"><p>Meia Entrada para idosos</p></div><div class="tabs-content-item pontos-de-venda"></div>''';
+    final e = parseUhuu(html, 'https://uhuu.com/evento/rs/porto-alegre/paula-fernandes-30-poucos-anos-16930')!;
+    expect(e.id, 'uhuu-16930');
+    expect(e.title, 'Paula Fernandes - 30 & Poucos Anos');
+    expect(e.priceFrom, 130);
+    expect([e.venue.name, e.venue.city, e.venue.lat], ['Teatro do Bourbon Country', 'Porto Alegre', -30.0212278]);
+    expect(e.rules, contains('idosos'));
+    enrich(e);
+    expect(e.idoso, isNotNull);
+    expect(e.meia, isNotNull);
+  });
+
+  test('events survive the round trip to the phone file', () {
+    final e = ev('Skank', '2027-01-01T23:00:00Z', tickets: [const Ticket('Pista', 100)], sources: [const Source('Sympla', 'u')]);
+    enrich(e);
+    final back = Event.fromJson(e.toJson());
+    expect(back.toJson(), e.toJson());
+  });
+
+  test('events that are over leave', () {
+    final past = ev('Velho', DateTime.now().subtract(const Duration(hours: 6)).toUtc().toIso8601String());
+    final now = ev('Agora', DateTime.now().subtract(const Duration(hours: 1)).toUtc().toIso8601String());
+    expect(past.isOver, isTrue);
+    expect(now.isOver, isFalse, reason: 'started an hour ago: still on');
+  });
+
+  test('a real Clube do Ingresso page', () {
+    const url = 'https://www.clubedoingresso.com/evento/thesymphonyofexpedition33-portoalegre';
+    final e = parseClube(File('test/clube_event.html').readAsStringSync(), url)!;
+    expect(e.id, 'clube-thesymphonyofexpedition33-portoalegre');
+    expect(e.title, 'The Symphony of Expedition 33');
+    expect(e.start, DateTime.parse('2027-01-29T20:00:00-03:00'));
+    expect([e.venue.name, e.venue.city], ['Teatro AMRIGS', 'Porto Alegre']);
+    expect(e.venue.address, contains('Ipiranga'));
+    expect(e.image, startsWith('https://'));
+    expect(e.tickets.length, greaterThan(10));
+    expect(e.description, contains('Expedition 33'));
+    enrich(e);
+    expect(e.priceFrom, 95);
+    final p2 = e.sectors.firstWhere((s) => s.name == 'Plateia 2');
+    expect([p2.inteira, p2.meia], [260.0, 130.0]);
+    expect(e.meia, isNotNull);
+    final other = File('test/clube_event.html').readAsStringSync().replaceAll('Porto Alegre, RS', 'Pelotas, RS');
+    expect(parseClube(other, url), isNull, reason: 'only Porto Alegre');
+  });
+}
