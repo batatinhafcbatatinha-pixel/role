@@ -8,9 +8,22 @@ import 'package:http/http.dart' as http;
 const browserUa = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
 const appUa = 'RoleEventos/0.1 (agenda de eventos de Porto Alegre)';
 
+/// One request, kept to show what the app asked of each site.
+typedef NetHit = ({DateTime at, String method, String host, String path, int status, int ms, int bytes});
+
 class Net {
   Net([http.Client? client]) : _client = client ?? http.Client();
   final http.Client _client;
+
+  /// Every request since the app opened (the last 2000).
+  final log = <NetHit>[];
+
+  void _note(String method, Uri u, int status, int ms, int bytes) {
+    log.add((at: DateTime.now(), method: method, host: u.host, path: u.path, status: status, ms: ms, bytes: bytes));
+    if (log.length > 2000) log.removeRange(0, log.length - 2000);
+    // shows in `adb logcat -s flutter`
+    print('ROLE_NET $method $status ${ms}ms ${bytes}B ${u.host}${u.path}');
+  }
   final _next = <String, DateTime>{};
 
   Duration _gap(String host) =>
@@ -31,15 +44,18 @@ class Net {
     Object? last;
     for (var i = 0; i < tries; i++) {
       await _pace(u);
+      final sw = Stopwatch()..start();
       try {
         final r = await _client
             .get(u, headers: {'User-Agent': browserUa, 'Accept-Language': 'pt-BR,pt;q=0.9', ...headers})
             .timeout(const Duration(seconds: 20));
+        _note('GET', u, r.statusCode, sw.elapsedMilliseconds, r.bodyBytes.length);
         if (r.statusCode == 404) return null;
         if (r.statusCode < 300) return utf8.decode(r.bodyBytes, allowMalformed: true);
         last = 'HTTP ${r.statusCode} $url';
         if (r.statusCode < 500 && r.statusCode != 429) break;
       } catch (e) {
+        _note('GET', u, 0, sw.elapsedMilliseconds, 0); // no answer: timeout or network error
         last = e;
       }
       await Future.delayed(Duration(milliseconds: 800 * (1 << i)));
@@ -52,8 +68,14 @@ class Net {
     return body == null ? null : jsonDecode(body);
   }
 
-  Future<http.Response> post(String url, {Map<String, String> headers = const {}, Object? body}) =>
-      _client.post(Uri.parse(url), headers: headers, body: body).timeout(const Duration(seconds: 20));
+  Future<http.Response> post(String url, {Map<String, String> headers = const {}, Object? body}) async {
+    final u = Uri.parse(url);
+    await _pace(u);
+    final sw = Stopwatch()..start();
+    final r = await _client.post(u, headers: headers, body: body).timeout(const Duration(seconds: 20));
+    _note('POST', u, r.statusCode, sw.elapsedMilliseconds, r.bodyBytes.length);
+    return r;
+  }
 }
 
 /// Runs `fn` over `items` with at most `n` at a time.

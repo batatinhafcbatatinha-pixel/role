@@ -7,25 +7,41 @@ import 'package:geolocator/geolocator.dart';
 import 'data/collector.dart';
 import 'data/event.dart';
 import 'data/geo.dart';
+import 'data/net.dart';
+import 'data/parse.dart' show fold;
 import 'data/store.dart';
 
 enum SortBy { date, price, distance }
 
+/// Kind names (Shows, Comédia…), so "comedia" finds stand-up. (`categories` is shadowed in Filters.)
+const _kindNames = categories;
+
 class Filters {
   final Set<String> categories = {};
+  /// What was typed in the search, folded (no accents, lower case).
+  String query = '';
   bool famous = false;
   bool pcd = false;
   bool idoso = false;
   bool meia = false;
   bool solidario = false;
 
-  bool get any => categories.isNotEmpty || famous || pcd || idoso || meia || solidario;
+  bool get any => categories.isNotEmpty || famous || pcd || idoso || meia || solidario || query.isNotEmpty;
   void clear() {
+    query = '';
     categories.clear();
     famous = pcd = idoso = meia = solidario = false;
   }
 
+  /// Every word typed has to be in the title, the venue or a performer.
+  bool _matches(Event e) {
+    if (query.isEmpty) return true;
+    final hay = fold([e.title, e.venue.name ?? '', e.venue.address ?? '', ...e.performers, _kindNames[e.category] ?? ''].join(' '));
+    return query.split(' ').every(hay.contains);
+  }
+
   bool test(Event e) =>
+      _matches(e) &&
       (categories.isEmpty || categories.contains(e.category)) &&
       (!famous || e.famous) &&
       (!pcd || e.pcd != null) &&
@@ -101,6 +117,22 @@ class AppState extends ChangeNotifier {
   }
 
   void changed() => notifyListeners();
+
+  void search(String text) {
+    final q = fold(text).replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (q == filters.query) return;
+    filters.query = q;
+    notifyListeners();
+  }
+
+  /// Requests made since the app opened.
+  List<NetHit> get requests => collector.net.log;
+
+  /// Refreshes only when the last one is older than [maxAge] (opening or coming back to the app).
+  Future<void> refreshIfOld({Duration maxAge = const Duration(minutes: 30)}) async {
+    final last = updatedAt;
+    if (last == null || DateTime.now().difference(last) > maxAge) await refresh();
+  }
 
   /// The event with its details, fetching them now when the background has not yet.
   Future<Event> withDetails(Event e) async {

@@ -145,7 +145,7 @@ class Collector {
       ]);
       // events a site no longer lists were cancelled or sold off: drop them (only for sites that answered)
       store.events.removeWhere((e) => !seen.contains(e.id) && complete.contains(_sourceOf(e)));
-      store.updatedAt = DateTime.now();
+      if (complete.isNotEmpty) store.updatedAt = DateTime.now();
       touch();
       unawaited(store.save());
 

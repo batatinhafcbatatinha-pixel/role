@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:role/app_state.dart';
 import 'package:role/data/collector.dart';
 import 'package:role/data/event.dart';
 import 'package:role/data/fame.dart';
@@ -327,5 +328,22 @@ void main() {
     // an older answer (no version) is not used: with no network the lookup ends with no answer
     final why = await Fame(Net(MockClient((_) async => http.Response('', 404))), store).why('Dom Quixote').catchError((_) => null);
     expect(why, isNull);
+  });
+
+  test('search: every word, no accents, title, venue, performer or kind', () {
+    final a = ev('Thiago Ventura: Novo Show', '2030-01-01T23:00:00Z', venue: Venue(name: 'Teatro do Bourbon Country'))..category = 'comedia';
+    final b = ev('Grêmio x Internacional', '2030-01-02T23:00:00Z', venue: Venue(name: 'Arena do Grêmio'))..category = 'futebol';
+    final st = AppState(Store.memory()..events.addAll([a, b]));
+    List<String> find(String q) {
+      st.search(q);
+      return [for (final e in st.visible) e.title];
+    }
+
+    expect(find('gremio'), ['Grêmio x Internacional']);
+    expect(find('THIAGO  bourbon'), ['Thiago Ventura: Novo Show']);
+    expect(find('comédia'), ['Thiago Ventura: Novo Show'], reason: 'kind name');
+    expect(find('arena inter'), ['Grêmio x Internacional']);
+    expect(find('skank'), isEmpty);
+    expect(find(''), hasLength(2));
   });
 }
