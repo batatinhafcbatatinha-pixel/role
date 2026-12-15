@@ -17,17 +17,19 @@ class FameRules {
 const _kinds = {
   'Q5', 'Q215380', 'Q5741069', 'Q2088357', 'Q9212979', 'Q1153084', 'Q281643', // people and bands
   'Q476028', 'Q103229495', 'Q847017', // clubs
-  'Q14514600', 'Q1063801', 'Q2416217', 'Q7725634', 'Q25379', 'Q2743', 'Q182832', // circus, shows, plays, musicals
+  'Q14514600', 'Q1063801', 'Q2416217', 'Q25379', 'Q2743', 'Q182832', // circus, shows, plays, musicals
   'Q16010345', 'Q838795', 'Q1259759',
 };
 final _description = RegExp(
-    r'cantor|cantora|banda|grupo musical|dupla|musico|rapper|compositor|humorista|comediante|ator|atriz|apresentador|youtuber|influenciador|clube|time de futebol|circo|companhia|orquestra|\bdj\b|baterista|guitarrista|pianista|violinista|espetaculo|musical|personagem|desenho');
+    r'cantor|cantora|banda|grupo musical|dupla|musico|rapper|compositor|humorista|comediante|ator|atriz|apresentador|youtuber|influenciador|clube|time de futebol|circo|companhia|orquestra|\bdj\b|baterista|guitarrista|pianista|violinista|espetaculo|musical|desenho animado');
 
 class Fame {
   Fame(this.net, this.store);
   final Net net;
   final Store store;
   static const _ttl = Duration(days: 30);
+  /// Bumped when the rules change, so answers kept on the phone are asked again.
+  static const version = 2;
   final _wiki = {'User-Agent': appUa};
 
   String _key(String name) => fold(name).replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -93,7 +95,7 @@ class Fame {
   Future<String?> why(String name) async {
     final key = _key(name);
     final cached = store.fame[key];
-    if (cached != null && DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(cached['at'] as int)) < _ttl) {
+    if (cached != null && cached['v'] == version && DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(cached['at'] as int)) < _ttl) {
       return cached['why'] as String?;
     }
     String? why;
@@ -115,7 +117,7 @@ class Fame {
         if (news >= FameRules.news30d) why = '$news notícias em 30 dias';
       }
     }
-    store.fame[key] = {'why': why, 'at': DateTime.now().millisecondsSinceEpoch};
+    store.fame[key] = {'why': why, 'at': DateTime.now().millisecondsSinceEpoch, 'v': version};
     return why;
   }
 }

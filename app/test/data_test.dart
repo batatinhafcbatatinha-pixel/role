@@ -1,8 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:role/data/collector.dart';
 import 'package:role/data/event.dart';
+import 'package:role/data/fame.dart';
+import 'package:role/data/net.dart';
+import 'package:role/data/store.dart';
 import 'package:role/data/merge.dart';
 import 'package:role/data/parse.dart';
 import 'dart:convert';
@@ -315,5 +320,12 @@ void main() {
     expect(e.title, 'EUROPE');
     expect(e.start, DateTime.parse('2027-04-13T22:00:00-03:00'));
     expect(e.venue.name, 'Auditório Araújo Vianna');
+  });
+
+  test('fame kept with older rules is asked again', () async {
+    final store = Store.memory()..fame['dom quixote'] = {'why': '9000 visitas/dia', 'at': DateTime.now().millisecondsSinceEpoch};
+    // an older answer (no version) is not used: with no network the lookup ends with no answer
+    final why = await Fame(Net(MockClient((_) async => http.Response('', 404))), store).why('Dom Quixote').catchError((_) => null);
+    expect(why, isNull);
   });
 }

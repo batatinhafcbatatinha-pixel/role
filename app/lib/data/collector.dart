@@ -92,6 +92,17 @@ class Collector {
     void touch() => dirty = true;
     try {
       store.events.removeWhere((e) => e.isOver);
+      // the fame rules changed since these were checked: ask again
+      if (store.settings['fameVersion'] != Fame.version) {
+        for (final e in store.events) {
+          if (e.category == 'futebol') continue;
+          e
+            ..fameChecked = false
+            ..famous = false
+            ..famousName = null;
+        }
+        store.settings['fameVersion'] = Fame.version;
+      }
       final byId = {for (final e in store.events) e.id: e};
       final seen = <String>{};
       final complete = <String>{};
