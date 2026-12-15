@@ -7,6 +7,7 @@ import 'package:role/data/merge.dart';
 import 'package:role/data/parse.dart';
 import 'dart:convert';
 
+import 'package:role/data/sources/bilheteria.dart';
 import 'package:role/data/sources/clube.dart';
 import 'package:role/data/sources/fastix.dart';
 import 'package:role/data/sources/ingresse.dart';
@@ -262,5 +263,25 @@ void main() {
     expect(e.category, 'show');
     expect(e.venue.located, isTrue);
     expect(e.image, endsWith('.webp'));
+  });
+
+  test('Bilheteria Digital: Porto Alegre cards and an event page', () {
+    final links = bilheteriaLinks(File('test/bilheteria_rs.html').readAsStringSync());
+    expect(links, contains('/placebo-porto-alegre-28-de-fevereiro'));
+    expect(links, isNot(contains('/carnaval-fora-de-epoca-de-uruguaiana-2027')));
+    const url = 'https://www.bilheteriadigital.com/placebo-porto-alegre-28-de-fevereiro';
+    final e = parseBilheteria(File('test/bilheteria_event.html').readAsStringSync(), url)!;
+    expect(e.title, 'PLACEBO');
+    expect(e.start, DateTime.parse('2027-02-28T20:00:00-03:00'));
+    expect(e.timeKnown, isTrue);
+    expect(e.venue.name, 'Auditório Araújo Vianna');
+    expect(e.venue.address, startsWith('Av. Osvaldo Aranha'));
+    expect(e.tickets.firstWhere((t) => t.name == 'Plateia Gold').price, 788, reason: 'general sale replaces presale');
+    expect(e.image, contains('bilheteriadigital'));
+    enrich(e);
+    expect(e.priceFrom, 219);
+    expect(e.meia, isNotNull);
+    expect(e.idoso, isNotNull);
+    expect(e.pcd, isNotNull);
   });
 }
