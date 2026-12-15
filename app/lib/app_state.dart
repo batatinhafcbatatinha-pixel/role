@@ -62,7 +62,16 @@ class AppState extends ChangeNotifier {
         notifyListeners();
       });
 
-  List<Event> get all => _events.where((e) => !e.isOver).toList();
+  // the lists are built once per change, not on every frame that reads them
+  List<Event>? _all, _visible;
+
+  @override
+  void notifyListeners() {
+    _all = _visible = null;
+    super.notifyListeners();
+  }
+
+  List<Event> get all => _all ??= _events.where((e) => !e.isOver).toList(growable: false);
 
   double? distanceTo(Event e) {
     final p = position;
@@ -71,7 +80,9 @@ class AppState extends ChangeNotifier {
   }
 
   /// The home list: filtered, then ordered.
-  List<Event> get visible {
+  List<Event> get visible => _visible ??= _sorted();
+
+  List<Event> _sorted() {
     final list = all.where(filters.test).toList();
     switch (sortBy) {
       case SortBy.date:

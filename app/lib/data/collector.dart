@@ -73,7 +73,7 @@ class Collector {
 
   /// The events to show: not over, one per real event.
   List<Event> visible() {
-    final live = [for (final e in store.events) if (!e.isOver) Event.fromJson(e.toJson())];
+    final live = [for (final e in store.events) if (!e.isOver) e];
     final out = dedupe(live)..sort((a, b) => a.start.compareTo(b.start));
     return out;
   }
@@ -155,27 +155,27 @@ class Collector {
       store.events.removeWhere(drop.contains);
       unawaited(store.save());
 
-      // 3. venues by name
-      for (final e in [...store.events]) {
-        if (!e.venue.located) await geo.locate(e.venue);
-      }
-      touch();
-
-      // 4. fame
-      for (final e in [...store.events]) {
-        if (e.fameChecked || _noFameLookup.contains(e.category)) continue;
-        for (final p in e.performers.take(2)) {
-          final why = await fame.why(p);
-          if (why != null) {
-            e
-              ..famous = true
-              ..famousName = p;
-            break;
+      // 3 and 4 at once (different hosts): venues by name, and who is famous
+      await Future.wait([
+        () async {
+          for (final e in [...store.events]) {
+            if (!e.venue.located) await geo.locate(e.venue);
           }
-        }
-        e.fameChecked = true;
-        touch();
-      }
+          touch();
+        }(),
+        forEachLimit([for (final e in store.events) if (!e.fameChecked && !_noFameLookup.contains(e.category)) e], 3, (e) async {
+          for (final p in e.performers.take(2)) {
+            if (await fame.why(p) != null) {
+              e
+                ..famous = true
+                ..famousName = p;
+              break;
+            }
+          }
+          e.fameChecked = true;
+          touch();
+        }),
+      ]);
       await store.save();
     } finally {
       tick.cancel();

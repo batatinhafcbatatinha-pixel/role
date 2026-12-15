@@ -298,4 +298,12 @@ void main() {
     expect(e.sources.single.url, 'https://www.ticketsforfun.com.br/evento/laura-pausini');
     expect(e.image, startsWith('https://'));
   });
+
+  test('merging leaves the stored events as they were', () {
+    final a = ev('Skank - Turnê', '2027-03-20T23:00:00Z', sources: [const Source('Sympla', 's')], tickets: [const Ticket('x', 1)]);
+    final b = ev('SKANK TURNÊ', '2027-03-20T23:30:00Z', sources: [const Source('Uhuu', 'u')]);
+    final merged = dedupe([a, b]);
+    expect(merged.single.sources, hasLength(2));
+    expect(a.sources, hasLength(1), reason: 'the stored copy is not touched');
+  });
 }

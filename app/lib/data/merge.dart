@@ -30,21 +30,22 @@ bool sameEvent(Event a, Event b) {
 double _richness(Event e) => e.tickets.length * 10 + (e.venue.located ? 5 : 0) + (e.description.length.clamp(0, 3000)) / 300;
 
 /// Merges duplicates, keeping the richest copy and every site that sells it.
+/// Only events compared on the same day; the given events are left untouched (a merged card is a copy).
 List<Event> dedupe(List<Event> events) {
   final sorted = [...events]..sort((a, b) => _richness(b).compareTo(_richness(a)));
   final out = <Event>[];
+  final byDay = <String, List<int>>{};
+  final copied = <int>{};
   for (final e in sorted) {
-    Event? twin;
-    for (final o in out) {
-      if (sameEvent(o, e)) {
-        twin = o;
-        break;
-      }
-    }
-    if (twin == null) {
+    final day = byDay.putIfAbsent(localDay(e.start), () => []);
+    final at = day.where((i) => sameEvent(out[i], e)).firstOrNull;
+    if (at == null) {
+      day.add(out.length);
       out.add(e);
       continue;
     }
+    if (copied.add(at)) out[at] = Event.fromJson(out[at].toJson());
+    final twin = out[at];
     for (final s in e.sources) {
       if (!twin.sources.any((t) => t.url == s.url || t.site == s.site)) twin.sources.add(s);
     }
@@ -55,11 +56,13 @@ List<Event> dedupe(List<Event> events) {
         ..timeKnown = true;
     }
     if (twin.description.isEmpty && e.description.isNotEmpty) twin.description = e.description;
-    if (!twin.venue.located && e.venue.located) twin.venue = e.venue;
+    if (!twin.venue.located && e.venue.located) twin.venue = Venue.fromJson(e.venue.toJson());
     if (twin.venue.name == null && e.venue.name != null) twin.venue.name = e.venue.name;
     if (twin.priceFrom == null || (e.priceFrom != null && e.priceFrom! < twin.priceFrom!)) twin.priceFrom = e.priceFrom ?? twin.priceFrom;
     final rules = [twin.rules, e.rules].whereType<String>().where((r) => r.isNotEmpty).toSet();
     twin.rules = rules.isEmpty ? null : rules.join('\n\n');
+    twin.famous = twin.famous || e.famous;
+    twin.famousName ??= e.famousName;
   }
   return out;
 }
