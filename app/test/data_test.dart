@@ -11,6 +11,7 @@ import 'package:role/data/sources/clube.dart';
 import 'package:role/data/sources/fastix.dart';
 import 'package:role/data/sources/ingresse.dart';
 import 'package:role/data/sources/sympla.dart';
+import 'package:role/data/sources/ticket360.dart';
 import 'package:role/data/sources/ticketmaster.dart';
 import 'package:role/data/sources/uhuu.dart';
 import 'package:role/data/turbo.dart';
@@ -244,5 +245,22 @@ void main() {
     expect(e.sources.single.url, 'https://fastix.com.br/events/banda-y-poa');
     expect(fastixEvent({...row, 'venue': {...row['venue'] as Map, 'city': 'Caxias do Sul'}}), isNull);
     expect(fastixEvent({...row, 'canceled_at': '2027-01-01'}), isNull);
+  });
+
+  test('Ticket360: city list and event page', () {
+    expect(t360Links(File('test/ticket360_city.html').readAsStringSync()), ['https://www.ticket360.com.br/evento/706/ingressos-para-reveillon-no-cupim-bar/composto']);
+    const url = 'https://www.ticket360.com.br/evento/34466/ingressos-para-lauana-prado-e-murilo-huff';
+    final page = File('test/ticket360_event.html').readAsStringSync();
+    expect(parseTicket360(page, url), isNull, reason: 'São Paulo');
+    final e = parseTicket360(page.replaceAll('"addressLocality":"São Paulo"', '"addressLocality":"Porto Alegre"'), url)!;
+    expect(e.id, 'ticket360-34466');
+    expect(e.title, 'Lauana Prado e Murilo Huff');
+    expect(e.start, DateTime.parse('2027-01-29T20:00:00-03:00'));
+    expect(e.timeKnown, isTrue);
+    expect(e.priceFrom, 72);
+    expect(e.performers, ['Lauana Prado', 'Murilo Huff']);
+    expect(e.category, 'show');
+    expect(e.venue.located, isTrue);
+    expect(e.image, endsWith('.webp'));
   });
 }
