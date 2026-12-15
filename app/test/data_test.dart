@@ -12,6 +12,7 @@ import 'package:role/data/sources/clube.dart';
 import 'package:role/data/sources/fastix.dart';
 import 'package:role/data/sources/ingresse.dart';
 import 'package:role/data/sources/sympla.dart';
+import 'package:role/data/sources/t4f.dart';
 import 'package:role/data/sources/ticket360.dart';
 import 'package:role/data/sources/ticketmaster.dart';
 import 'package:role/data/sources/uhuu.dart';
@@ -283,5 +284,18 @@ void main() {
     expect(e.meia, isNotNull);
     expect(e.idoso, isNotNull);
     expect(e.pcd, isNotNull);
+  });
+
+  test('Ticket for Fun: embedded events, Porto Alegre only', () {
+    final home = File('test/t4f_home.html').readAsStringSync();
+    expect(t4fEvents(home), isEmpty, reason: 'all in São Paulo');
+    final poa = home.replaceFirst('"location":"São Paulo, SP"', '"location":"Porto Alegre, RS"');
+    final list = t4fEvents(poa);
+    expect(list, hasLength(1));
+    final e = list.single;
+    expect(e.title, 'Laura Pausini');
+    expect(e.start, DateTime.parse('2027-02-27T18:45:00-03:00'));
+    expect(e.sources.single.url, 'https://www.ticketsforfun.com.br/evento/laura-pausini');
+    expect(e.image, startsWith('https://'));
   });
 }

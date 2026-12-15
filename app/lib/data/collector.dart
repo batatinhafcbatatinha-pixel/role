@@ -19,12 +19,13 @@ import 'sources/futebol.dart';
 import 'sources/ingresse.dart';
 import 'sources/source.dart';
 import 'sources/sympla.dart';
+import 'sources/t4f.dart';
 import 'sources/ticket360.dart';
 import 'sources/ticketmaster.dart';
 import 'sources/uhuu.dart';
 import 'store.dart';
 
-final allSources = <EventSource>[Sympla(), Uhuu(), Clube(), Ingresse(), Ticketmaster(), Fastix(), Ticket360(), Bilheteria(), Futebol()];
+final allSources = <EventSource>[Sympla(), Uhuu(), Clube(), Ingresse(), Ticketmaster(), Fastix(), Ticket360(), Bilheteria(), T4f(), Futebol()];
 
 /// Big clubs: any of their matches is a famous event.
 final _bigClubs = RegExp(r'gr[eê]mio|internacional', caseSensitive: false);
@@ -208,6 +209,7 @@ class Collector {
         'fastix' => 'Fastix',
         'ticket360' => 'Ticket360',
         'bilheteria' => 'Bilheteria Digital',
+        't4f' => 'Ticket for Fun',
         'futebol' => 'Futebol',
         final other => other,
       };
