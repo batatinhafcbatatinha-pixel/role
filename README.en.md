@@ -17,7 +17,7 @@ Grêmio and Inter matches, gathered from the ticket sites by the phone itself.
 - **Settings:** light, dark or system theme; location on or off.
 
 There is no server: on opening, the app shows what it kept and reads the ticket sites in the background. Everything
-stays on the phone. Sites read today: Sympla (and Sympla Bileto), Uhuu, Clube do Ingresso, and football matches in Porto Alegre.
+stays on the phone. Sites read today: Sympla (and Sympla Bileto), Uhuu, Clube do Ingresso, Ingresse, and football matches in Porto Alegre.
 
 Build: `cd app && flutter test && flutter build apk --release --split-per-abi` (iOS: `flutter build ipa` on a Mac).
 

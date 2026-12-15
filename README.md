@@ -28,7 +28,7 @@ Não tem servidor nem conta. Ao abrir, o app mostra na hora o que já tinha guar
 ingresso, junta os eventos e completa os detalhes. Tudo fica guardado no celular, então das próximas vezes só os
 eventos novos custam alguma coisa. A localização e os seus cliques nunca saem do aparelho.
 
-Sites lidos hoje: Sympla (e Sympla Bileto), Uhuu, Clube do Ingresso e os jogos de futebol em Porto Alegre (Brasileirão, Gauchão,
+Sites lidos hoje: Sympla (e Sympla Bileto), Uhuu, Clube do Ingresso, Ingresse e os jogos de futebol em Porto Alegre (Brasileirão, Gauchão,
 Copa do Brasil, Libertadores e Sul-Americana). Por enquanto só Porto Alegre.
 
 ## Compilar

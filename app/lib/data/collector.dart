@@ -14,12 +14,13 @@ import 'net.dart';
 import 'parse.dart';
 import 'sources/clube.dart';
 import 'sources/futebol.dart';
+import 'sources/ingresse.dart';
 import 'sources/source.dart';
 import 'sources/sympla.dart';
 import 'sources/uhuu.dart';
 import 'store.dart';
 
-final allSources = <EventSource>[Sympla(), Uhuu(), Clube(), Futebol()];
+final allSources = <EventSource>[Sympla(), Uhuu(), Clube(), Ingresse(), Futebol()];
 
 /// Big clubs: any of their matches is a famous event.
 final _bigClubs = RegExp(r'gr[eê]mio|internacional', caseSensitive: false);
@@ -198,6 +199,7 @@ class Collector {
         'sympla' || 'bileto' => 'Sympla',
         'uhuu' => 'Uhuu',
         'clube' => 'Clube do Ingresso',
+        'ingresse' => 'Ingresse',
         'futebol' => 'Futebol',
         final other => other,
       };

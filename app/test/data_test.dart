@@ -5,7 +5,10 @@ import 'package:role/data/collector.dart';
 import 'package:role/data/event.dart';
 import 'package:role/data/merge.dart';
 import 'package:role/data/parse.dart';
+import 'dart:convert';
+
 import 'package:role/data/sources/clube.dart';
+import 'package:role/data/sources/ingresse.dart';
 import 'package:role/data/sources/sympla.dart';
 import 'package:role/data/sources/uhuu.dart';
 import 'package:role/data/turbo.dart';
@@ -166,5 +169,19 @@ void main() {
     expect(e.meia, isNotNull);
     final other = File('test/clube_event.html').readAsStringSync().replaceAll('Porto Alegre, RS', 'Pelotas, RS');
     expect(parseClube(other, url), isNull, reason: 'only Porto Alegre');
+  });
+
+  test('Ingresse search: Porto Alegre only, one card per session', () {
+    final hits = (jsonDecode(File('test/ingresse_search.json').readAsStringSync())['data']['hits'] as List)
+        .map((h) => h['_source'] as Map)
+        .toList();
+    final poa = ingresseEvents(hits[0]);
+    expect(poa, isNotEmpty);
+    final e = poa.first;
+    expect(e.id, startsWith('ingresse-'));
+    expect(e.venue.located, isTrue);
+    expect(e.image, startsWith('https://'));
+    expect(e.sources.single.url, startsWith('https://www.ingresse.com/'));
+    expect(ingresseEvents(hits[2]), isEmpty, reason: 'other city');
   });
 }
