@@ -8,6 +8,7 @@ import 'package:role/data/parse.dart';
 import 'dart:convert';
 
 import 'package:role/data/sources/clube.dart';
+import 'package:role/data/sources/fastix.dart';
 import 'package:role/data/sources/ingresse.dart';
 import 'package:role/data/sources/sympla.dart';
 import 'package:role/data/sources/ticketmaster.dart';
@@ -221,5 +222,27 @@ void main() {
       expect(merged.single.timeKnown, isTrue);
       expect(merged.single.sources, hasLength(2));
     });
+  });
+
+  test('Fastix rows: Porto Alegre only, local time, cover image', () {
+    final row = {
+      'id': 'abc',
+      'name': 'Banda Y em Porto Alegre',
+      'slug': 'banda-y-poa',
+      'start_date': '2027-09-15T21:00:00',
+      'end_date': null,
+      'description': '<p>Show <strong>único</strong>. Meia-entrada para estudantes.</p>',
+      'cover_mobile': 'x-blob.jpeg',
+      'canceled_at': null,
+      'venue': {'city': 'Porto Alegre', 'state': 'RS', 'name': 'Opinião', 'formatted_address': 'R. José do Patrocínio, 834', 'latitude': '-30.04', 'longitude': '-51.22'},
+    };
+    final e = fastixEvent(row)!;
+    expect(e.title, 'Banda Y');
+    expect(e.start, DateTime.parse('2027-09-16T00:00:00Z'));
+    expect(e.image, 'https://api.fastix.com.br/storage/v1/object/public/images/x-blob.jpeg');
+    expect(e.venue.located, isTrue);
+    expect(e.sources.single.url, 'https://fastix.com.br/events/banda-y-poa');
+    expect(fastixEvent({...row, 'venue': {...row['venue'] as Map, 'city': 'Caxias do Sul'}}), isNull);
+    expect(fastixEvent({...row, 'canceled_at': '2027-01-01'}), isNull);
   });
 }
