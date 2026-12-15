@@ -49,6 +49,11 @@ List<Event> dedupe(List<Event> events) {
       if (!twin.sources.any((t) => t.url == s.url || t.site == s.site)) twin.sources.add(s);
     }
     twin.image ??= e.image;
+    if (!twin.timeKnown && e.timeKnown) {
+      twin
+        ..start = e.start
+        ..timeKnown = true;
+    }
     if (twin.description.isEmpty && e.description.isNotEmpty) twin.description = e.description;
     if (!twin.venue.located && e.venue.located) twin.venue = e.venue;
     if (twin.venue.name == null && e.venue.name != null) twin.venue.name = e.venue.name;

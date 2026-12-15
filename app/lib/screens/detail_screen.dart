@@ -86,7 +86,7 @@ class _DetailScreenState extends State<DetailScreen> {
               ),
             Text(e.title, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
-            _Line(icon: Icons.event, text: longWhen(e.start)),
+            _Line(icon: Icons.event, text: longWhen(e.start, time: e.timeKnown)),
             _Line(
               icon: Icons.place_outlined,
               text: [e.venue.name, e.venue.address].whereType<String>().where((x) => x.isNotEmpty).join('\n').ifEmpty(e.venue.city ?? 'Porto Alegre'),

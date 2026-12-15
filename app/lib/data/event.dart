@@ -91,6 +91,8 @@ class Event {
   double? priceFrom;
   bool isFree;
   bool soldOut;
+  /// False when the site gives only the day (the hour then is a placeholder and is not shown).
+  bool timeKnown;
   List<Source> sources;
   String? league;
 
@@ -127,6 +129,7 @@ class Event {
     this.priceFrom,
     this.isFree = false,
     this.soldOut = false,
+    this.timeKnown = true,
     List<Source>? sources,
     this.league,
     List<String>? performers,
@@ -166,6 +169,7 @@ class Event {
         priceFrom: (j['priceFrom'] as num?)?.toDouble(),
         isFree: j['isFree'] ?? false,
         soldOut: j['soldOut'] ?? false,
+        timeKnown: j['timeKnown'] ?? true,
         sources: [for (final s in (j['sources'] as List? ?? [])) Source.fromJson(Map<String, dynamic>.from(s))],
         league: j['league'],
         performers: [for (final p in (j['performers'] as List? ?? [])) p as String],
@@ -197,6 +201,7 @@ class Event {
         'priceFrom': priceFrom,
         'isFree': isFree,
         'soldOut': soldOut,
+        'timeKnown': timeKnown,
         'sources': [for (final s in sources) s.toJson()],
         'league': league,
         'performers': performers,

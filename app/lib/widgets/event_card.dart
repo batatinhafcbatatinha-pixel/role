@@ -102,7 +102,7 @@ class EventCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(when(event.start).toUpperCase(),
+                  Text(when(event.start, time: event.timeKnown).toUpperCase(),
                       style: theme.textTheme.labelMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700, letterSpacing: 0.4)),
                   const SizedBox(height: 4),
                   Text(event.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),

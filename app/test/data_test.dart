@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'package:role/data/sources/clube.dart';
 import 'package:role/data/sources/ingresse.dart';
 import 'package:role/data/sources/sympla.dart';
+import 'package:role/data/sources/ticketmaster.dart';
 import 'package:role/data/sources/uhuu.dart';
 import 'package:role/data/turbo.dart';
 
@@ -183,5 +184,42 @@ void main() {
     expect(e.image, startsWith('https://'));
     expect(e.sources.single.url, startsWith('https://www.ingresse.com/'));
     expect(ingresseEvents(hits[2]), isEmpty, reason: 'other city');
+  });
+
+  group('Ticketmaster', () {
+    test('home cards', () {
+      final cards = tmCards(File('test/ticketmaster_home.txt').readAsStringSync());
+      expect(cards.first.slug, 'maria-rita-poa');
+      expect(cards.first.title, 'Maria Rita: Redescobrir Vol. 2 - Porto Alegre');
+      expect(cards.first.image, startsWith('https://cdn.getcrowder.com/'));
+    });
+
+    test('a Porto Alegre event page: day known, hour not', () {
+      final list = parseTicketmaster(File('test/ticketmaster_event.html').readAsStringSync(), 'maria-rita-poa');
+      expect(list, hasLength(1));
+      final e = list.single;
+      expect(e.title, 'Maria Rita: Redescobrir Vol. 2');
+      expect(e.venue.name, contains('Vianna'));
+      expect(e.start, DateTime.parse('2026-12-19T21:00:00-03:00'));
+      expect(e.timeKnown, isFalse);
+    });
+
+    test('a tour keeps only its Porto Alegre dates', () {
+      const tour = '<script type="application/ld+json">{"location":{"address":{"addressLocality":null},"@type":"Place","name":"Múltiplas"},'
+          '"@type":"Event","name":"Banda X: Turnê","description":"Múltiplas datas"}</script>'
+          '<p>06/03 · Arena Opus</p><p>20/03 · Auditório Araújo Vianna</p><p>21/03 · Pepsi On Stage</p>';
+      final list = parseTicketmaster(tour, 'banda-x');
+      expect([for (final e in list) e.venue.name], ['Auditório Araújo Vianna', 'Pepsi On Stage']);
+      expect(list.map((e) => e.id).toSet(), hasLength(2));
+    });
+
+    test('a twin with a real hour fixes the day-only one', () {
+      final tm = ev('Maria Rita: Redescobrir Vol. 2', '2026-12-20T00:00:00Z', sources: [const Source('Ticketmaster', 't')])..timeKnown = false;
+      final other = ev('Maria Rita - Redescobrir Vol. 2', '2026-12-19T23:30:00Z', sources: [const Source('Sympla', 's')], tickets: [const Ticket('x', 1)]);
+      final merged = dedupe([tm, other]);
+      expect(merged, hasLength(1));
+      expect(merged.single.timeKnown, isTrue);
+      expect(merged.single.sources, hasLength(2));
+    });
   });
 }

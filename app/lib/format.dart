@@ -15,18 +15,19 @@ String hour(DateTime d) {
   return l.minute == 0 ? '${l.hour}h' : '${l.hour}h${l.minute.toString().padLeft(2, '0')}';
 }
 
-/// "sáb, 20 de mar · 21h", or "hoje · 21h" / "amanhã · 21h".
-String when(DateTime d) {
+/// "sáb, 20 de mar · 21h", or "hoje · 21h" / "amanhã · 21h"; without the hour when the site gave none.
+String when(DateTime d, {bool time = true}) {
   final l = local(d);
   final today = local(DateTime.now());
   final days = DateTime(l.year, l.month, l.day).difference(DateTime(today.year, today.month, today.day)).inDays;
   final day = switch (days) { 0 => 'hoje', 1 => 'amanhã', _ => _day.format(l).replaceAll('.', '') };
-  return '$day · ${hour(d)}';
+  return time ? '$day · ${hour(d)}' : day;
 }
 
-String longWhen(DateTime d) {
+String longWhen(DateTime d, {bool time = true}) {
   final s = _longDay.format(local(d));
-  return '${s[0].toUpperCase()}${s.substring(1)} · ${hour(d)}';
+  final day = '${s[0].toUpperCase()}${s.substring(1)}';
+  return time ? '$day · ${hour(d)}' : '$day · horário no site';
 }
 
 String money(double v) => v == v.roundToDouble() ? _moneyRound.format(v) : _money.format(v);

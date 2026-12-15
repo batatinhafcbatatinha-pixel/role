@@ -58,7 +58,7 @@ class _MapScreenState extends State<MapScreen> {
               ListTile(
                 leading: ClipRRect(borderRadius: BorderRadius.circular(8), child: SizedBox(width: 64, height: 48, child: EventImage(e, height: 48))),
                 title: Text(e.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                subtitle: Text('${when(e.start)} · ${priceLine(e)}'),
+                subtitle: Text('${when(e.start, time: e.timeKnown)} · ${priceLine(e)}'),
                 onTap: () {
                   Navigator.pop(ctx);
                   openEvent(context, e);
