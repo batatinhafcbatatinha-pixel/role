@@ -306,4 +306,14 @@ void main() {
     expect(merged.single.sources, hasLength(2));
     expect(a.sources, hasLength(1), reason: 'the stored copy is not touched');
   });
+
+  test('Bilheteria Digital: date written out, show hour over doors', () {
+    const page = '<title>Bilheteria Digital | Ingressos EUROPE - PORTO ALEGRE</title><div class="conteudo-longo-texto">EUROPE – PORTO ALEGRE<br /><br />'
+        '📅 Data: 13 de abril de 2027 (terça-feira)<br />🎤 Horário do show: 22:00 (Europe)<br />🚪 Abertura da casa: 19:00<br />'
+        '📍 Local: Auditório Araújo Vianna<br />Endereço: Av. Osvaldo Aranha, nº 685 – Porto Alegre/RS<br />♿ Área PCD: Sim</div>';
+    final e = parseBilheteria(page, 'https://www.bilheteriadigital.com/europe-2027-porto-alegre-13-de-abril')!;
+    expect(e.title, 'EUROPE');
+    expect(e.start, DateTime.parse('2027-04-13T22:00:00-03:00'));
+    expect(e.venue.name, 'Auditório Araújo Vianna');
+  });
 }

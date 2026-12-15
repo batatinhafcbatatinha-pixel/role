@@ -5,6 +5,7 @@ import '../event.dart';
 import '../net.dart';
 import '../parse.dart';
 import 'source.dart';
+import 'uhuu.dart' show uhuuDate;
 
 const _base = 'https://www.bilheteriadigital.com';
 
@@ -25,13 +26,16 @@ Event? parseBilheteria(String html, String url) {
   final body = RegExp(r'class="conteudo-longo-texto">(.*?)</div>', dotAll: true).firstMatch(html)?[1];
   if (body == null) return null;
   final text = htmlToText(body);
-  final date = RegExp(r'Data:\s*(\d{2})/(\d{2})/(\d{4})').firstMatch(text);
-  if (date == null) return null;
+  // "Data: 28/02/2027" or "Data: 13 de abril de 2027"
+  final line = _field(text, 'Data') ?? '';
+  final num = RegExp(r'(\d{2})/(\d{2})/(\d{4})').firstMatch(line);
+  final day = num != null ? '${num[3]}-${num[2]}-${num[1]}' : uhuuDate(line, null)?.toIso8601String().substring(0, 10);
+  if (day == null) return null;
   final time = RegExp(r'Hor[áa]rio(?: do show)?:\s*(\d{1,2})[:h](\d{2})?', caseSensitive: false).firstMatch(text) ??
       RegExp(r'In[íi]cio(?: do show)?:\s*(\d{1,2})[:h](\d{2})?', caseSensitive: false).firstMatch(text);
   final doors = RegExp(r'Abertura(?: da casa| dos port[õo]es)?:\s*(\d{1,2})[:h](\d{2})?', caseSensitive: false).firstMatch(text);
   final t = time ?? doors;
-  final start = DateTime.parse('${date[3]}-${date[2]}-${date[1]}T${(t?[1] ?? '21').padLeft(2, '0')}:${t?[2] ?? '00'}:00-03:00');
+  final start = DateTime.parse('${day}T${(t?[1] ?? '21').padLeft(2, '0')}:${t?[2] ?? '00'}:00-03:00');
 
   final rawTitle = RegExp(r'<title>[^<|]*\|\s*Ingressos\s*([^<]+)</title>').firstMatch(html)?[1] ?? text.split('\n').first;
   final title = htmlToText(rawTitle).replaceAll(RegExp(r'\s*[-–]\s*PORTO ALEGRE\s*$', caseSensitive: false), '').trim();
