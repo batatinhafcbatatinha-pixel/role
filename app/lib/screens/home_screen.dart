@@ -29,11 +29,10 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final st = AppScope.of(context);
-    final p = Palette.of(context);
     final list = st.visible;
     final empty = st.all.isEmpty;
 
-    // list items: a heading when the section changes (only in date order), then the tickets
+    // list items: a heading when the section changes (only in date order), then the events
     final items = <Object>[];
     if (st.sortBy == SortBy.date) {
       final now = DateTime.now();
@@ -52,43 +51,45 @@ class HomeScreen extends StatelessWidget {
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
-          color: p.accent,
-          backgroundColor: p.card,
           onRefresh: st.refresh,
-          child: CustomScrollView(slivers: [
-            SliverToBoxAdapter(child: _Header(count: st.all.length)),
-            const SliverToBoxAdapter(child: _FilterBar()),
-            if (empty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: _Empty(
-                  title: st.refreshing ? 'Juntando os eventos…' : 'Nada por aqui ainda',
-                  text: st.refreshing
-                      ? 'Lendo os sites de ingresso de Porto Alegre. Na próxima vez abre na hora.'
-                      : 'Sem internet ou os sites não responderam. Puxe para baixo para tentar de novo.',
-                  busy: st.refreshing,
+          child: CustomScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            slivers: [
+              const SliverToBoxAdapter(child: _Header()),
+              const SliverToBoxAdapter(child: _SearchRow()),
+              const SliverToBoxAdapter(child: _Kinds()),
+              if (empty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _Empty(
+                    title: st.refreshing ? 'Buscando os eventos…' : 'Nenhum evento ainda',
+                    text: st.refreshing
+                        ? 'Lendo os sites de ingresso de Porto Alegre. Da próxima vez abre na hora.'
+                        : 'Sem internet ou os sites não responderam. Puxe para baixo para tentar de novo.',
+                    busy: st.refreshing,
+                  ),
+                )
+              else if (list.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _Empty(
+                    title: st.filters.query.isNotEmpty ? 'Nada encontrado' : 'Nenhum evento com esses filtros',
+                    text: st.filters.query.isNotEmpty ? 'Tente outra palavra, ou só o nome do artista ou do lugar.' : 'Tire algum filtro para ver mais.',
+                    action: ('Limpar', () => st..filters.clear()..changed()),
+                  ),
+                )
+              else
+                SliverList.builder(
+                  itemCount: items.length,
+                  itemBuilder: (_, i) => switch (items[i]) {
+                    final String g => _GroupHeading(g),
+                    final Event e => EventCard(e, key: ValueKey(e.id)),
+                    _ => const SizedBox.shrink(),
+                  },
                 ),
-              )
-            else if (list.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: _Empty(
-                  title: 'Nenhum rolê com esses filtros',
-                  text: 'Tire algum filtro para ver mais.',
-                  action: ('Limpar filtros', () => st..filters.clear()..changed()),
-                ),
-              )
-            else
-              SliverList.builder(
-                itemCount: items.length,
-                itemBuilder: (_, i) => switch (items[i]) {
-                  final String g => _GroupHeading(g),
-                  final Event e => EventCard(e, key: ValueKey(e.id)),
-                  _ => const SizedBox.shrink(),
-                },
-              ),
-            const SliverToBoxAdapter(child: SizedBox(height: 12)),
-          ]),
+              const SliverToBoxAdapter(child: SizedBox(height: 8)),
+            ],
+          ),
         ),
       ),
     );
@@ -96,43 +97,30 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.count});
-  final int count;
+  const _Header();
 
   @override
   Widget build(BuildContext context) {
     final st = AppScope.of(context);
     final p = Palette.of(context);
-    final sortLabel = switch (st.sortBy) { SortBy.date => 'Data', SortBy.price => 'Preço', SortBy.distance => 'Distância' };
+    final n = st.all.length;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 12, 6),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+      padding: const EdgeInsets.fromLTRB(16, 14, 4, 4),
+      child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text('rolê', style: poster(46, p.ink, spacing: -0.5)),
-              Padding(
-                padding: const EdgeInsets.only(left: 3, bottom: 7),
-                child: Container(width: 9, height: 9, decoration: BoxDecoration(color: p.accent, shape: BoxShape.circle)),
-              ),
-            ]),
-            const SizedBox(height: 6),
-            Row(children: [
-              Text(
-                count == 0 ? 'Porto Alegre' : 'Porto Alegre · $count eventos',
-                style: TextStyle(fontSize: 14, color: p.muted),
-              ),
-              if (st.refreshing) ...[
-                const SizedBox(width: 8),
-                SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.6, color: p.muted)),
-              ],
-            ]),
+            Text('Porto Alegre', style: bold(28, p.ink)),
+            const SizedBox(height: 2),
+            Text(
+              st.refreshing ? 'Atualizando…' : (n == 0 ? 'Eventos da cidade' : '$n eventos'),
+              style: TextStyle(fontSize: 14, color: p.muted),
+            ),
           ]),
         ),
-        TextButton.icon(
+        IconButton(
+          tooltip: 'Ordenar',
           onPressed: () => _sortSheet(context),
-          icon: Icon(Icons.swap_vert, size: 18, color: p.ink),
-          label: Text(sortLabel, style: TextStyle(color: p.ink, fontWeight: FontWeight.w600)),
+          icon: Icon(Icons.swap_vert, color: p.ink),
         ),
       ]),
     );
@@ -140,7 +128,6 @@ class _Header extends StatelessWidget {
 
   void _sortSheet(BuildContext context) {
     final st = AppScope.read(context);
-    final p = Palette.of(context);
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
@@ -157,13 +144,13 @@ class _Header extends StatelessWidget {
             st.setSort(v);
           },
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: Text('ORDENAR POR', style: poster(20, p.ink))),
-            const RadioListTile(value: SortBy.date, title: Text('Data'), subtitle: Text('Os mais próximos primeiro')),
-            const RadioListTile(value: SortBy.price, title: Text('Preço'), subtitle: Text('Os mais baratos primeiro')),
+            Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: Text('Ordenar por', style: bold(18, Palette.of(ctx).ink))),
+            const RadioListTile(value: SortBy.date, title: Text('Data')),
+            const RadioListTile(value: SortBy.price, title: Text('Menor preço')),
             RadioListTile(
               value: SortBy.distance,
-              title: const Text('Distância'),
-              subtitle: Text(st.position == null ? 'Precisa da sua localização' : 'Os mais perto de você primeiro'),
+              title: const Text('Mais perto'),
+              subtitle: st.position == null ? const Text('Precisa da sua localização') : null,
             ),
             const SizedBox(height: 8),
           ]),
@@ -187,8 +174,184 @@ class _Header extends StatelessWidget {
               await st.setUseLocation(true);
               if (st.position != null) st.setSort(SortBy.distance);
             },
-            child: const Text('LIBERAR'),
+            child: const Text('Permitir'),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Search box and the button for the other filters (famous, half price, seniors, PCD, food).
+class _SearchRow extends StatefulWidget {
+  const _SearchRow();
+
+  @override
+  State<_SearchRow> createState() => _SearchRowState();
+}
+
+class _SearchRowState extends State<_SearchRow> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final st = AppScope.of(context);
+    final p = Palette.of(context);
+    final f = st.filters;
+    // "Limpar" cleared the search: empty the box too
+    if (f.query.isEmpty && _text.text.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && st.filters.query.isEmpty) setState(_text.clear);
+      });
+    }
+    final active = [f.famous, f.meia, f.idoso, f.pcd, f.solidario].where((x) => x).length;
+    final none = OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      child: Row(children: [
+        Expanded(
+          child: TextField(
+            controller: _text,
+            onChanged: (v) {
+              st.search(v);
+              setState(() {}); // the clear button
+            },
+            textInputAction: TextInputAction.search,
+            onTapOutside: (_) => FocusScope.of(context).unfocus(),
+            style: TextStyle(fontSize: 16, color: p.ink),
+            cursorColor: p.ink,
+            decoration: InputDecoration(
+              hintText: 'Buscar artista, time, lugar',
+              hintStyle: TextStyle(color: p.muted),
+              filled: true,
+              fillColor: p.field,
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+              prefixIcon: Icon(Icons.search, color: p.muted, size: 22),
+              suffixIcon: _text.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Limpar busca',
+                      icon: Icon(Icons.cancel, size: 18, color: p.muted),
+                      onPressed: () {
+                        _text.clear();
+                        st.search('');
+                        setState(() {});
+                      },
+                    ),
+              border: none,
+              enabledBorder: none,
+              focusedBorder: none,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Badge(
+          isLabelVisible: active > 0,
+          label: Text('$active'),
+          backgroundColor: p.ink,
+          textColor: p.paper,
+          child: Material(
+            color: p.field,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => _filters(context),
+              child: SizedBox(width: 46, height: 46, child: Icon(Icons.tune, color: p.ink, semanticLabel: 'Filtros')),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  void _filters(BuildContext context) {
+    final st = AppScope.read(context);
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => ListenableBuilder(
+        listenable: st,
+        builder: (ctx, _) {
+          final f = st.filters;
+          Widget sw(String title, String? sub, bool on, void Function(bool) set) => SwitchListTile(
+                title: Text(title),
+                subtitle: sub == null ? null : Text(sub),
+                value: on,
+                onChanged: (v) {
+                  set(v);
+                  st.changed();
+                },
+              );
+          return SafeArea(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 4), child: Text('Filtros', style: bold(18, Palette.of(ctx).ink))),
+              sw('Só famosos', 'Artistas, humoristas e times conhecidos', f.famous, (v) => f.famous = v),
+              sw('Meia-entrada', null, f.meia, (v) => f.meia = v),
+              sw('Ingresso para idosos', null, f.idoso, (v) => f.idoso = v),
+              sw('PCD', 'Acesso ou ingresso para pessoas com deficiência', f.pcd, (v) => f.pcd = v),
+              sw('Ingresso solidário', 'Desconto levando alimento', f.solidario, (v) => f.solidario = v),
+              const SizedBox(height: 8),
+            ]),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The kinds of event as text tabs: "Tudo", then the kinds there are.
+class _Kinds extends StatelessWidget {
+  const _Kinds();
+
+  @override
+  Widget build(BuildContext context) {
+    final st = AppScope.of(context);
+    final p = Palette.of(context);
+    final f = st.filters;
+    final present = st.all.map((e) => e.category).toSet();
+    final tabs = <(String?, String)>[
+      (null, 'Tudo'),
+      for (final c in categories.entries)
+        if (present.contains(c.key) && c.key != 'outros') (c.key, c.value),
+    ];
+    return SizedBox(
+      height: 48,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        children: [
+          for (final (key, label) in tabs)
+            Builder(builder: (context) {
+              final on = key == null ? f.categories.isEmpty : (f.categories.length == 1 && f.categories.contains(key));
+              return Semantics(
+                selected: on,
+                button: true,
+                child: InkWell(
+                  onTap: () {
+                    f.categories
+                      ..clear()
+                      ..addAll([?key]);
+                    st.changed();
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 9),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      const SizedBox(height: 3),
+                      Text(label, style: TextStyle(fontSize: 15, fontWeight: on ? FontWeight.w700 : FontWeight.w500, color: on ? p.ink : p.muted)),
+                      const SizedBox(height: 6),
+                      Container(height: 2, width: 18, color: on ? p.ink : Colors.transparent),
+                    ]),
+                  ),
+                ),
+              );
+            }),
         ],
       ),
     );
@@ -200,86 +363,10 @@ class _GroupHeading extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
-      child: Row(children: [
-        Text(text.toUpperCase(), style: poster(17, p.ink, weight: FontWeight.w700, spacing: 1)),
-        const SizedBox(width: 12),
-        Expanded(child: Container(height: 1, color: p.line)),
-      ]),
-    );
-  }
-}
-
-class _FilterBar extends StatelessWidget {
-  const _FilterBar();
-
-  @override
-  Widget build(BuildContext context) {
-    final st = AppScope.of(context);
-    final f = st.filters;
-    final present = st.all.map((e) => e.category).toSet();
-    Widget chip(String label, bool on, VoidCallback toggle, {IconData? icon}) => _Chip(label: label, on: on, icon: icon, onTap: () {
-          toggle();
-          st.changed();
-        });
-    return SizedBox(
-      height: 54,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 8, 10, 10),
-        children: [
-          chip('Só famosos', f.famous, () => f.famous = !f.famous, icon: Icons.star_rounded),
-          for (final c in categories.entries)
-            if (present.contains(c.key))
-              chip(c.value, f.categories.contains(c.key), () => f.categories.contains(c.key) ? f.categories.remove(c.key) : f.categories.add(c.key)),
-          chip('Meia-entrada', f.meia, () => f.meia = !f.meia),
-          chip('Idoso', f.idoso, () => f.idoso = !f.idoso),
-          chip('PCD', f.pcd, () => f.pcd = !f.pcd),
-          chip('Solidário', f.solidario, () => f.solidario = !f.solidario),
-        ],
-      ),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({required this.label, required this.on, required this.onTap, this.icon});
-  final String label;
-  final IconData? icon;
-  final bool on;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: Semantics(
-        selected: on,
-        button: true,
-        child: Material(
-          color: on ? p.ink : Colors.transparent,
-          shape: StadiumBorder(side: BorderSide(color: on ? p.ink : p.line)),
-          child: InkWell(
-            customBorder: const StadiumBorder(),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Center(
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (icon != null) Padding(padding: const EdgeInsets.only(right: 4), child: Icon(icon, size: 16, color: on ? p.paper : p.accent)),
-                  Text(label, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: on ? p.paper : p.ink)),
-                ]),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+        child: Text(text, style: bold(20, Palette.of(context).ink)),
+      );
 }
 
 class _Empty extends StatelessWidget {
@@ -294,18 +381,14 @@ class _Empty extends StatelessWidget {
     final p = Palette.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(32, 24, 32, 80),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (busy) ...[SizedBox(width: 160, child: LinearProgressIndicator(minHeight: 3, borderRadius: BorderRadius.circular(2))), const SizedBox(height: 20)],
-        Text(title.toUpperCase(), style: poster(30, p.ink)),
-        const SizedBox(height: 10),
-        Text(text, style: TextStyle(fontSize: 15, color: p.muted, height: 1.4)),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        if (busy) ...[const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2)), const SizedBox(height: 18)],
+        Text(title, textAlign: TextAlign.center, style: bold(18, p.ink)),
+        const SizedBox(height: 6),
+        Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: p.muted, height: 1.4)),
         if (action != null) ...[
-          const SizedBox(height: 16),
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(foregroundColor: p.ink, side: BorderSide(color: p.ink), shape: const StadiumBorder()),
-            onPressed: action!.$2,
-            child: Text(action!.$1),
-          ),
+          const SizedBox(height: 14),
+          TextButton(onPressed: action!.$2, child: Text(action!.$1, style: const TextStyle(fontWeight: FontWeight.w600))),
         ],
       ]),
     );

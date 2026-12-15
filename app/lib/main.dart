@@ -18,7 +18,7 @@ Future<void> main() async {
   runApp(RoleApp(state: state));
   // what the phone had shows at once; the sites are read in the background
   state.locate();
-  state.refresh();
+  state.refreshIfOld();
 }
 
 class RoleApp extends StatelessWidget {
@@ -74,8 +74,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s != AppLifecycleState.resumed) return;
     final st = AppScope.read(context);
-    final last = st.updatedAt;
-    if (last == null || DateTime.now().difference(last) > const Duration(minutes: 30)) st.refresh();
+    st.refreshIfOld();
     st.locate();
   }
 
@@ -89,28 +88,28 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 }
 
-/// Bottom bar: hairline on top, ink for the current tab with a small orange mark, no pill.
+/// Bottom bar: icons and names, the current one in full ink.
 class _NavBar extends StatelessWidget {
   const _NavBar({required this.index, required this.onTap});
   final int index;
   final ValueChanged<int> onTap;
 
   static const _items = [
-    (Icons.local_activity_outlined, Icons.local_activity, 'Início'),
+    (Icons.home_outlined, Icons.home, 'Início'),
     (Icons.map_outlined, Icons.map, 'Mapa'),
     (Icons.bookmark_border, Icons.bookmark, 'Clicados'),
-    (Icons.tune_outlined, Icons.tune, 'Ajustes'),
+    (Icons.settings_outlined, Icons.settings, 'Ajustes'),
   ];
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     return DecoratedBox(
-      decoration: BoxDecoration(color: p.paper, border: Border(top: BorderSide(color: p.line))),
+      decoration: BoxDecoration(color: p.paper, border: Border(top: BorderSide(color: p.line, width: 0.6))),
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 62,
+          height: 58,
           child: Row(children: [
             for (var i = 0; i < _items.length; i++)
               Expanded(
@@ -120,22 +119,12 @@ class _NavBar extends StatelessWidget {
                   label: _items[i].$3,
                   child: InkResponse(
                     onTap: () => onTap(i),
-                    radius: 36,
+                    radius: 32,
                     child: ExcludeSemantics(
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Icon(i == index ? _items[i].$2 : _items[i].$1, size: 24, color: i == index ? p.ink : p.muted),
-                        const SizedBox(height: 3),
-                        Text(
-                          _items[i].$3,
-                          style: TextStyle(fontSize: 11.5, fontWeight: i == index ? FontWeight.w600 : FontWeight.w400, color: i == index ? p.ink : p.muted),
-                        ),
-                        const SizedBox(height: 3),
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          width: i == index ? 14 : 0,
-                          height: 3,
-                          decoration: BoxDecoration(color: p.accent, borderRadius: BorderRadius.circular(2)),
-                        ),
+                        Icon(i == index ? _items[i].$2 : _items[i].$1, size: 25, color: i == index ? p.ink : p.muted),
+                        const SizedBox(height: 2),
+                        Text(_items[i].$3, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: i == index ? p.ink : p.muted)),
                       ]),
                     ),
                   ),

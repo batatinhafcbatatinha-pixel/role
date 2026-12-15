@@ -21,7 +21,8 @@ String when(DateTime d, {bool time = true}) {
   final today = local(DateTime.now());
   final days = DateTime(l.year, l.month, l.day).difference(DateTime(today.year, today.month, today.day)).inDays;
   final day = switch (days) { 0 => 'hoje', 1 => 'amanhã', _ => _day.format(l).replaceAll('.', '') };
-  return time ? '$day · ${hour(d)}' : day;
+  final cap = '${day[0].toUpperCase()}${day.substring(1)}';
+  return time ? '$cap · ${hour(d)}' : cap;
 }
 
 String longWhen(DateTime d, {bool time = true}) {
@@ -41,15 +42,6 @@ String priceLine(Event e) {
 
 String distance(double km) => km < 1 ? '${(km * 1000).round()} m' : '${km.toStringAsFixed(km < 10 ? 1 : 0).replaceAll('.', ',')} km';
 
-const _wd = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
-const _mon = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
-const monthNames = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-
-/// The ticket stub: "SÁB", "20", "MAR" in Porto Alegre time.
-({String weekday, String day, String month}) stub(DateTime d) {
-  final l = local(d);
-  return (weekday: _wd[l.weekday - 1], day: '${l.day}', month: _mon[l.month - 1]);
-}
 
 /// Price in the card: "R$ 130", "GRÁTIS", or null when the site keeps it.
 String? shortPrice(Event e) {

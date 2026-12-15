@@ -52,8 +52,8 @@ class _MapScreenState extends State<MapScreen> {
           controller: scroll,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-              child: Text(p.name.toUpperCase(), style: poster(24, Palette.of(ctx).ink)),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 2),
+              child: Text(p.name, style: bold(20, Palette.of(ctx).ink)),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
@@ -91,7 +91,7 @@ class _MapScreenState extends State<MapScreen> {
       });
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('MAPA'), centerTitle: false),
+      appBar: AppBar(title: const Text('Mapa'), centerTitle: false),
       body: FlutterMap(
         mapController: _map,
         options: MapOptions(
@@ -122,13 +122,13 @@ class _MapScreenState extends State<MapScreen> {
                   onTap: () => _open(p),
                   child: Container(
                     decoration: BoxDecoration(
-                      color: p.events.any((e) => e.famous) ? pal.accent : pal.card,
+                      color: pal.ink,
                       shape: BoxShape.circle,
-                      border: Border.all(color: p.events.any((e) => e.famous) ? pal.paper : pal.ink, width: 2),
+                      border: Border.all(color: pal.paper, width: 2),
                       boxShadow: const [BoxShadow(blurRadius: 5, color: Color(0x33000000))],
                     ),
                     alignment: Alignment.center,
-                    child: Text('${p.events.length}', style: poster(17, pal.ink, weight: FontWeight.w700)),
+                    child: Text('${p.events.length}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: pal.paper)),
                   ),
                 ),
               ),

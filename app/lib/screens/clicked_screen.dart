@@ -14,16 +14,16 @@ class ClickedScreen extends StatelessWidget {
     final list = st.clicked;
     final p = Palette.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('MEUS CLICADOS'), centerTitle: false),
+      appBar: AppBar(title: const Text('Clicados'), centerTitle: false),
       body: list.isEmpty
           ? Padding(
               padding: const EdgeInsets.fromLTRB(32, 0, 32, 80),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(Icons.bookmark_border, size: 34, color: p.accent),
-                const SizedBox(height: 14),
-                Text('NADA AQUI AINDA', style: poster(30, p.ink)),
-                const SizedBox(height: 10),
-                Text('Os eventos em que você tocar em Comprar ficam guardados aqui até o dia do rolê.', style: TextStyle(fontSize: 15, height: 1.4, color: p.muted)),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(Icons.bookmark_border, size: 30, color: p.muted),
+                const SizedBox(height: 12),
+                Text('Nenhum evento ainda', style: bold(18, p.ink)),
+                const SizedBox(height: 6),
+                Text('Os eventos em que você tocar em Comprar ficam aqui até o dia do evento.', textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.4, color: p.muted)),
               ]),
             )
           : ListView.builder(

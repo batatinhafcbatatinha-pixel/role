@@ -65,21 +65,16 @@ class _DetailScreenState extends State<DetailScreen> {
     final p = Palette.of(context);
     final st = AppScope.of(context);
     final dist = st.distanceTo(e);
-    final d = stub(e.start);
     final top = MediaQuery.paddingOf(context).top;
     Widget heading(String t) => Padding(
-          padding: const EdgeInsets.only(top: 28, bottom: 12),
-          child: Row(children: [
-            Text(t, style: poster(18, p.ink, weight: FontWeight.w700, spacing: 1)),
-            const SizedBox(width: 12),
-            Expanded(child: Container(height: 1, color: p.line)),
-          ]),
+          padding: const EdgeInsets.only(top: 26, bottom: 12),
+          child: Text(t, style: bold(19, p.ink)),
         );
     return Scaffold(
       body: CustomScrollView(slivers: [
         SliverAppBar(
           pinned: true,
-          expandedHeight: 280,
+          expandedHeight: MediaQuery.sizeOf(context).width / eventAspect + top,
           backgroundColor: p.paper,
           leading: Padding(
             padding: const EdgeInsets.all(8),
@@ -93,45 +88,30 @@ class _DetailScreenState extends State<DetailScreen> {
               ),
             ),
           ),
-          flexibleSpace: FlexibleSpaceBar(background: EventImage(e, height: 280 + top)),
+          flexibleSpace: FlexibleSpaceBar(background: Padding(padding: EdgeInsets.only(top: top), child: EventImage(e))),
         ),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           sliver: SliverList.list(children: [
-            // date as on a ticket: SÁB 20 MAR · 21h
-            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(d.day, style: poster(52, p.ink)),
-              const SizedBox(width: 8),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(d.month, style: poster(17, p.accent, weight: FontWeight.w700, spacing: 1)),
-                  const SizedBox(height: 3),
-                  Text('${d.weekday}${e.timeKnown ? ' · ${hour(e.start).toUpperCase()}' : ''}', style: poster(17, p.muted, weight: FontWeight.w700, spacing: 1)),
-                ]),
-              ),
-              const Spacer(),
-              if (e.famous) _FamousMark(e.famousName),
-            ]),
+            Text(e.title, style: bold(24, p.ink)),
             const SizedBox(height: 14),
-            Text(e.title, style: TextStyle(fontSize: 25, fontWeight: FontWeight.w600, height: 1.15, color: p.ink)),
-            if (!e.timeKnown) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Horário no site de venda', style: TextStyle(color: p.muted))),
-            const SizedBox(height: 16),
+            _Line(icon: Icons.calendar_today_outlined, text: longWhen(e.start, time: e.timeKnown) + (e.timeKnown ? '' : '\nHorário no site de venda')),
             _Line(
               icon: Icons.place_outlined,
               text: [e.venue.name, e.venue.address].whereType<String>().where((x) => x.isNotEmpty).join('\n').ifEmpty(e.venue.city ?? 'Porto Alegre'),
               trailing: dist != null ? distance(dist) : null,
             ),
             if (e.opening != null) _Line(icon: Icons.mic_none, text: 'Abertura: ${e.opening}'),
+            if (e.famous) _Line(icon: Icons.star_outline, text: e.famousName == null ? 'Atração conhecida' : '${e.famousName} é conhecido do grande público'),
             if (loading) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: LinearProgressIndicator(minHeight: 2, borderRadius: BorderRadius.circular(2))),
-            heading('INGRESSOS'),
+            heading('Ingressos'),
             _Prices(e),
             if (e.venue.located) ...[
-              heading('ONDE'),
+              heading('Local'),
               ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(10),
                 child: SizedBox(
-                  height: 190,
+                  height: 180,
                   child: FlutterMap(
                     options: MapOptions(
                       initialCenter: LatLng(e.venue.lat!, e.venue.lng!),
@@ -152,14 +132,14 @@ class _DetailScreenState extends State<DetailScreen> {
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
                   style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
-                  icon: Icon(Icons.north_east, size: 18, color: p.accent),
+                  icon: Icon(Icons.directions_outlined, size: 19, color: p.ink),
                   label: const Text('Como chegar'),
                   onPressed: () => launchUrl(Uri.parse('https://www.google.com/maps/dir/?api=1&destination=${e.venue.lat},${e.venue.lng}'), mode: LaunchMode.externalApplication),
                 ),
               ),
             ],
             if (e.description.isNotEmpty) ...[
-              heading('SOBRE'),
+              heading('Sobre'),
               Text(e.description, maxLines: fullText ? null : 9, overflow: fullText ? null : TextOverflow.fade, style: TextStyle(fontSize: 15, height: 1.5, color: p.ink)),
               if (!fullText && e.description.length > 420)
                 Align(
@@ -167,7 +147,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   child: TextButton(
                     style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
                     onPressed: () => setState(() => fullText = true),
-                    child: Text('Ler tudo', style: TextStyle(color: p.accent, fontWeight: FontWeight.w600)),
+                    child: const Text('Ler mais', style: TextStyle(fontWeight: FontWeight.w600, decoration: TextDecoration.underline)),
                   ),
                 ),
             ],
@@ -189,22 +169,22 @@ class _DetailScreenState extends State<DetailScreen> {
       bottomNavigationBar: e.sources.isEmpty
           ? null
           : DecoratedBox(
-              decoration: BoxDecoration(color: p.paper, border: Border(top: BorderSide(color: p.line))),
+              decoration: BoxDecoration(color: p.paper, border: Border(top: BorderSide(color: p.line, width: 0.6))),
               child: SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                   child: Row(children: [
                     Expanded(
                       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(shortPrice(e) == null ? 'preço' : (e.priceFrom == 0 ? 'entrada' : 'a partir de'), style: TextStyle(fontSize: 12.5, color: p.muted)),
-                        const SizedBox(height: 3),
-                        Text(shortPrice(e) ?? 'NO SITE', style: poster(24, p.ink, weight: FontWeight.w700)),
+                        Text(shortPrice(e) == null ? 'Preço' : (e.priceFrom == 0 ? 'Entrada' : 'A partir de'), style: TextStyle(fontSize: 13, color: p.muted)),
+                        const SizedBox(height: 1),
+                        Text(shortPrice(e) == null ? 'No site' : (e.priceFrom == 0 ? 'Grátis' : shortPrice(e)!), style: bold(20, p.ink)),
                       ]),
                     ),
                     FilledButton(
-                      style: FilledButton.styleFrom(minimumSize: const Size(0, 52), padding: const EdgeInsets.symmetric(horizontal: 22)),
+                      style: FilledButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 22)),
                       onPressed: _buy,
-                      child: Text(e.sources.length == 1 ? 'COMPRAR · ${e.sources.first.site.toUpperCase()}' : 'COMPRAR · ${e.sources.length} SITES'),
+                      child: Text(e.sources.length == 1 ? 'Comprar no ${e.sources.first.site}' : 'Comprar (${e.sources.length} sites)'),
                     ),
                   ]),
                 ),
@@ -218,25 +198,6 @@ extension on String {
   String ifEmpty(String other) => isEmpty ? other : this;
 }
 
-class _FamousMark extends StatelessWidget {
-  const _FamousMark(this.name);
-  final String? name;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(8, 5, 9, 4),
-      decoration: BoxDecoration(color: p.accent, borderRadius: BorderRadius.circular(4)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.star_rounded, size: 15, color: p.onAccent),
-        const SizedBox(width: 3),
-        Text('FAMOSO', style: poster(13, p.onAccent, weight: FontWeight.w700, spacing: 0.8)),
-      ]),
-    );
-  }
-}
-
 class _Pin extends StatelessWidget {
   const _Pin(this.p);
   final Palette p;
@@ -244,7 +205,7 @@ class _Pin extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         decoration: BoxDecoration(
-          color: p.accent,
+          color: p.ink,
           shape: BoxShape.circle,
           border: Border.all(color: p.paper, width: 3),
           boxShadow: const [BoxShadow(blurRadius: 6, color: Color(0x40000000))],
@@ -281,7 +242,7 @@ class _Prices extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    String price(double? v) => v == null ? '—' : (v == 0 ? 'GRÁTIS' : money(v));
+    String price(double? v) => v == null ? '—' : (v == 0 ? 'Grátis' : money(v));
     String? offer(Offer? o, String yes) => o == null ? null : (o.price != null ? price(o.price) : yes);
     final perks = <(String, String?, String?)>[
       if (e.meia != null && e.sectors.every((s) => s.meia == null)) ('Meia-entrada', offer(e.meia, 'Tem'), 'estudantes, idosos, PCD e outros com direito'),
@@ -289,14 +250,14 @@ class _Prices extends StatelessWidget {
       ('Quilo de alimento', offer(e.solidario, 'Tem'), e.solidario?.note),
       ('PCD', e.pcd == null ? null : (e.pcd!.price != null ? price(e.pcd!.price) : 'Tem'), e.pcd != null ? 'acesso ou desconto informado' : null),
     ];
-    final num = poster(19, p.ink, weight: FontWeight.w700);
-    final head = TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.muted, letterSpacing: 0.4);
+    final num = TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.ink);
+    final head = TextStyle(fontSize: 13, color: p.muted);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (e.sectors.isNotEmpty) ...[
         Row(children: [
-          Expanded(child: Text('SETOR', style: head)),
-          SizedBox(width: 86, child: Text('INTEIRA', textAlign: TextAlign.right, style: head)),
-          SizedBox(width: 86, child: Text('MEIA', textAlign: TextAlign.right, style: head)),
+          Expanded(child: Text('Setor', style: head)),
+          SizedBox(width: 86, child: Text('Inteira', textAlign: TextAlign.right, style: head)),
+          SizedBox(width: 86, child: Text('Meia', textAlign: TextAlign.right, style: head)),
         ]),
         const SizedBox(height: 6),
         for (final s in e.sectors) ...[
@@ -314,7 +275,7 @@ class _Prices extends StatelessWidget {
               padding: const EdgeInsets.only(left: 12, bottom: 8),
               child: Row(children: [
                 Expanded(child: Text(o.$2, style: TextStyle(fontSize: 13, color: p.muted))),
-                Text(price(o.$3), style: poster(15, p.muted, weight: FontWeight.w700)),
+                Text(price(o.$3), style: TextStyle(fontSize: 13, color: p.muted)),
               ]),
             ),
         ],
@@ -331,7 +292,7 @@ class _Prices extends StatelessWidget {
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Icon(value != null ? Icons.check_circle : Icons.remove_circle_outline, size: 18, color: value != null ? p.tag : p.line),
+              child: Icon(value != null ? Icons.check : Icons.remove, size: 18, color: value != null ? p.tag : p.muted),
             ),
             const SizedBox(width: 10),
             Expanded(

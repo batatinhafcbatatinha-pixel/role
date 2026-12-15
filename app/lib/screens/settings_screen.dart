@@ -14,7 +14,7 @@ class SettingsScreen extends StatelessWidget {
     final p = Palette.of(context);
     final updated = st.updatedAt;
     return Scaffold(
-      appBar: AppBar(title: const Text('AJUSTES'), centerTitle: false),
+      appBar: AppBar(title: const Text('Ajustes'), centerTitle: false),
       body: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
         const _Header('Aparência'),
         Padding(
@@ -48,7 +48,7 @@ class SettingsScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 12, 0),
             child: Row(children: [
-              Icon(Icons.info_outline, size: 18, color: p.accent),
+              Icon(Icons.info_outline, size: 18, color: p.muted),
               const SizedBox(width: 8),
               Expanded(child: Text(st.locationError!, style: TextStyle(color: p.ink))),
               TextButton(onPressed: Geolocator.openAppSettings, child: const Text('Abrir ajustes')),
@@ -63,7 +63,7 @@ class SettingsScreen extends StatelessWidget {
             style: TextStyle(color: p.muted),
           ),
           trailing: st.refreshing
-              ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: p.accent))
+              ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: p.ink))
               : Icon(Icons.refresh, color: p.ink),
           enabled: !st.refreshing,
           onTap: st.refresh,
@@ -75,11 +75,11 @@ class SettingsScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  border: Border.all(color: st.failures.containsKey(s.name) ? p.accent : p.line),
+                  border: Border.all(color: st.failures.containsKey(s.name) ? const Color(0xFFD32F2F) : p.line),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (st.failures.containsKey(s.name)) ...[Icon(Icons.error_outline, size: 14, color: p.accent), const SizedBox(width: 4)],
+                  if (st.failures.containsKey(s.name)) ...[Icon(Icons.error_outline, size: 14, color: const Color(0xFFD32F2F)), const SizedBox(width: 4)],
                   Text(s.name, style: TextStyle(fontSize: 13, color: p.ink)),
                 ]),
               ),
@@ -90,6 +90,8 @@ class SettingsScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
             child: Text('Os marcados não responderam na última vez; os eventos deles continuam até a próxima.', style: TextStyle(fontSize: 13, color: p.muted)),
           ),
+        const _Header('Requisições'),
+        _Requests(st.requests),
         const _Header('Sobre'),
         const _About(
           title: 'Sem conta, sem servidor',
@@ -109,6 +111,56 @@ class SettingsScreen extends StatelessWidget {
     if (m < 60) return 'há $m min';
     if (m < 60 * 24) return 'há ${m ~/ 60} h';
     return 'há ${m ~/ (60 * 24)} dias';
+  }
+}
+
+/// What the app asked of each site since it opened: count, failures, data and time.
+class _Requests extends StatelessWidget {
+  const _Requests(this.log);
+  final List<({DateTime at, String method, String host, String path, int status, int ms, int bytes})> log;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    if (log.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+        child: Text('Nenhuma desde que o app abriu: os eventos vieram do que estava guardado.', style: TextStyle(color: p.muted, height: 1.4)),
+      );
+    }
+    final byHost = <String, ({int n, int failed, int bytes})>{};
+    for (final h in log) {
+      final host = h.host.replaceFirst(RegExp(r'^www\.'), '');
+      final o = byHost[host] ?? (n: 0, failed: 0, bytes: 0);
+      byHost[host] = (n: o.n + 1, failed: o.failed + (h.status == 0 || h.status >= 400 ? 1 : 0), bytes: o.bytes + h.bytes);
+    }
+    final hosts = byHost.entries.toList()..sort((a, b) => b.value.n.compareTo(a.value.n));
+    final total = log.fold(0, (a, h) => a + h.bytes);
+    final failed = log.where((h) => h.status == 0 || h.status >= 400).length;
+    String mb(int b) => b < 1 << 20 ? '${(b / 1024).round()} KB' : '${(b / (1 << 20)).toStringAsFixed(1).replaceAll('.', ',')} MB';
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 20),
+        childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        iconColor: p.ink,
+        collapsedIconColor: p.muted,
+        title: Text('${log.length} desde que o app abriu', style: TextStyle(fontWeight: FontWeight.w600, color: p.ink)),
+        subtitle: Text('${mb(total)} baixados${failed > 0 ? ' · $failed sem resposta ou com erro' : ''}', style: TextStyle(color: p.muted)),
+        children: [
+          for (final h in hosts)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(children: [
+                Expanded(child: Text(h.key, style: TextStyle(fontSize: 13.5, color: p.ink), overflow: TextOverflow.ellipsis)),
+                if (h.value.failed > 0) Text('${h.value.failed} erro${h.value.failed > 1 ? 's' : ''}  ', style: TextStyle(fontSize: 12.5, color: const Color(0xFFD32F2F))),
+                Text('${mb(h.value.bytes)}  ', style: TextStyle(fontSize: 12.5, color: p.muted)),
+                SizedBox(width: 38, child: Text('${h.value.n}', textAlign: TextAlign.right, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.ink))),
+              ]),
+            ),
+        ],
+      ),
+    );
   }
 }
 
@@ -172,12 +224,8 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 26, 20, 10),
-      child: Row(children: [
-        Text(text.toUpperCase(), style: poster(16, p.ink, weight: FontWeight.w700, spacing: 1)),
-        const SizedBox(width: 12),
-        Expanded(child: Container(height: 1, color: p.line)),
-      ]),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 6),
+      child: Text(text, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: p.muted)),
     );
   }
 }
