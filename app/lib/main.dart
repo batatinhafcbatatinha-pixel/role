@@ -8,6 +8,7 @@ import 'screens/clicked_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/map_screen.dart';
 import 'screens/settings_screen.dart';
+import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,25 +19,6 @@ Future<void> main() async {
   // what the phone had shows at once; the sites are read in the background
   state.locate();
   state.refresh();
-}
-
-const _seed = Color(0xFFE8553D);
-
-ThemeData _theme(Brightness b) {
-  final scheme = ColorScheme.fromSeed(seedColor: _seed, brightness: b);
-  return ThemeData(
-    colorScheme: scheme,
-    useMaterial3: true,
-    scaffoldBackgroundColor: b == Brightness.dark ? const Color(0xFF121212) : scheme.surface,
-    cardTheme: CardThemeData(
-      elevation: 0,
-      clipBehavior: Clip.antiAlias,
-      color: b == Brightness.dark ? const Color(0xFF1E1E1E) : scheme.surfaceContainerLowest,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5))),
-    ),
-    chipTheme: const ChipThemeData(showCheckmark: false),
-    visualDensity: VisualDensity.standard,
-  );
 }
 
 class RoleApp extends StatelessWidget {
@@ -52,8 +34,8 @@ class RoleApp extends StatelessWidget {
         builder: (context, _) => MaterialApp(
           title: 'Rolê',
           debugShowCheckedModeBanner: false,
-          theme: _theme(Brightness.light),
-          darkTheme: _theme(Brightness.dark),
+          theme: buildTheme(Brightness.light),
+          darkTheme: buildTheme(Brightness.dark),
           themeMode: state.themeMode,
           locale: const Locale('pt', 'BR'),
           supportedLocales: const [Locale('pt', 'BR')],
@@ -102,15 +84,65 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     final pages = const [HomeScreen(), MapScreen(), ClickedScreen(), SettingsScreen()];
     return Scaffold(
       body: IndexedStack(index: _tab, children: pages),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Início'),
-          NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Mapa'),
-          NavigationDestination(icon: Icon(Icons.confirmation_number_outlined), selectedIcon: Icon(Icons.confirmation_number), label: 'Meus clicados'),
-          NavigationDestination(icon: Icon(Icons.tune_outlined), selectedIcon: Icon(Icons.tune), label: 'Ajustes'),
-        ],
+      bottomNavigationBar: _NavBar(index: _tab, onTap: (i) => setState(() => _tab = i)),
+    );
+  }
+}
+
+/// Bottom bar: hairline on top, ink for the current tab with a small orange mark, no pill.
+class _NavBar extends StatelessWidget {
+  const _NavBar({required this.index, required this.onTap});
+  final int index;
+  final ValueChanged<int> onTap;
+
+  static const _items = [
+    (Icons.local_activity_outlined, Icons.local_activity, 'Início'),
+    (Icons.map_outlined, Icons.map, 'Mapa'),
+    (Icons.bookmark_border, Icons.bookmark, 'Clicados'),
+    (Icons.tune_outlined, Icons.tune, 'Ajustes'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(color: p.paper, border: Border(top: BorderSide(color: p.line))),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 62,
+          child: Row(children: [
+            for (var i = 0; i < _items.length; i++)
+              Expanded(
+                child: Semantics(
+                  selected: i == index,
+                  button: true,
+                  label: _items[i].$3,
+                  child: InkResponse(
+                    onTap: () => onTap(i),
+                    radius: 36,
+                    child: ExcludeSemantics(
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Icon(i == index ? _items[i].$2 : _items[i].$1, size: 24, color: i == index ? p.ink : p.muted),
+                        const SizedBox(height: 3),
+                        Text(
+                          _items[i].$3,
+                          style: TextStyle(fontSize: 11.5, fontWeight: i == index ? FontWeight.w600 : FontWeight.w400, color: i == index ? p.ink : p.muted),
+                        ),
+                        const SizedBox(height: 3),
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          width: i == index ? 14 : 0,
+                          height: 3,
+                          decoration: BoxDecoration(color: p.accent, borderRadius: BorderRadius.circular(2)),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ),
       ),
     );
   }

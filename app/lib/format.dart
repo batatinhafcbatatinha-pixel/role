@@ -40,3 +40,20 @@ String priceLine(Event e) {
 }
 
 String distance(double km) => km < 1 ? '${(km * 1000).round()} m' : '${km.toStringAsFixed(km < 10 ? 1 : 0).replaceAll('.', ',')} km';
+
+const _wd = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
+const _mon = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+const monthNames = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+/// The ticket stub: "SÁB", "20", "MAR" in Porto Alegre time.
+({String weekday, String day, String month}) stub(DateTime d) {
+  final l = local(d);
+  return (weekday: _wd[l.weekday - 1], day: '${l.day}', month: _mon[l.month - 1]);
+}
+
+/// Price in the card: "R$ 130", "GRÁTIS", or null when the site keeps it.
+String? shortPrice(Event e) {
+  if (e.isFree || e.priceFrom == 0) return 'GRÁTIS';
+  if (e.priceFrom == null) return null;
+  return money(e.priceFrom!);
+}
