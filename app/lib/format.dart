@@ -42,6 +42,7 @@ String priceLine(Event e) {
 
 String distance(double km) => km < 1 ? '${(km * 1000).round()} m' : '${km.toStringAsFixed(km < 10 ? 1 : 0).replaceAll('.', ',')} km';
 
+const monthNames = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 /// Price in the card: "R$ 130", "GRÁTIS", or null when the site keeps it.
 String? shortPrice(Event e) {
