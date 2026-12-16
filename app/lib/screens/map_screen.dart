@@ -4,13 +4,14 @@ import 'package:latlong2/latlong.dart';
 
 import '../app_state.dart';
 import '../data/event.dart';
+import '../data/geo.dart' show km;
 import '../format.dart';
 import '../theme.dart';
 import '../widgets/event_card.dart';
 import '../widgets/map_tiles.dart';
 
 /// The city with a pin per venue (with how many events it has). Tapping a pin lists its events.
-/// With location on, the map starts at the person's place, shown as a home pin.
+/// It opens on the city, or on the person's place (a home pin) when location is on and it is near.
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
 
@@ -27,7 +28,7 @@ class _Place {
 
 class _MapScreenState extends State<MapScreen> {
   final _map = MapController();
-  bool _centeredOnHome = false;
+  String? _shown;
 
   List<_Place> _places(List<Event> events) {
     final byKey = <String, _Place>{};
@@ -82,22 +83,30 @@ class _MapScreenState extends State<MapScreen> {
     final pal = Palette.of(context);
     final places = _places(st.all.where(st.filters.test).toList());
     final home = st.position != null ? LatLng(st.position!.latitude, st.position!.longitude) : null;
-    if (home != null && !_centeredOnHome) {
-      _centeredOnHome = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        try {
-          _map.move(home, 13);
-        } catch (_) {}
-      });
+    final city = st.city;
+    final homeNear = home != null && km(home.latitude, home.longitude, city.lat, city.lng) < 60;
+    final center = homeNear ? home : LatLng(city.lat, city.lng);
+    // the first time, and whenever the city or the home's nearness changes, the map goes there
+    final view = '${city.label} $homeNear';
+    if (_shown != view) {
+      final first = _shown == null;
+      _shown = view;
+      if (!first) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          try {
+            _map.move(center, 13);
+          } catch (_) {}
+        });
+      }
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Mapa'), centerTitle: false),
+      appBar: AppBar(title: Text('Mapa · ${city.name}'), centerTitle: false),
       body: FlutterMap(
         mapController: _map,
         options: MapOptions(
-          initialCenter: home ?? const LatLng(-30.0346, -51.2177),
+          initialCenter: center,
           initialZoom: 13,
-          minZoom: 9,
+          minZoom: 4,
           interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
         ),
         children: [
