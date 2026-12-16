@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -10,7 +12,8 @@ import '../theme.dart';
 import '../widgets/event_card.dart';
 import '../widgets/map_tiles.dart';
 
-/// The city with a pin per venue (with how many events it has). Tapping a pin lists its events.
+/// The city with a pin per venue; venues too close to tell apart at the zoom become one round mark
+/// with their count, which zooms in when tapped. Tapping a pin lists its events.
 /// It opens on the city, or on the person's place (a home pin) when location is on and it is near.
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
@@ -26,9 +29,47 @@ class _Place {
   final List<Event> events = [];
 }
 
+/// The pins' color: the coral of the app's icon.
+const _coral = Color(0xFFFF5A4E);
+
+/// Venues near enough on screen to be drawn as one mark.
+class _Group {
+  _Group(this.first, this.x, this.y) : places = [first];
+  final _Place first;
+  final List<_Place> places;
+  double x, y;
+  int get events => places.fold(0, (n, p) => n + p.events.length);
+  LatLng get center => LatLng(
+        places.map((p) => p.point.latitude).reduce((a, b) => a + b) / places.length,
+        places.map((p) => p.point.longitude).reduce((a, b) => a + b) / places.length,
+      );
+}
+
+/// Greedy grouping in screen pixels at [zoom]: a venue within [gap] px of a group joins it.
+List<_Group> _groups(List<_Place> places, double zoom, {double gap = 56}) {
+  final scale = 256 * math.pow(2, zoom);
+  ({double x, double y}) px(LatLng p) {
+    final s = math.sin(p.latitude * math.pi / 180);
+    return (x: (p.longitude + 180) / 360 * scale, y: (0.5 - math.log((1 + s) / (1 - s)) / (4 * math.pi)) * scale);
+  }
+
+  final out = <_Group>[];
+  for (final p in [...places]..sort((a, b) => b.events.length.compareTo(a.events.length))) {
+    final q = px(p.point);
+    final near = out.where((g) => (g.x - q.x).abs() < gap && (g.y - q.y).abs() < gap).firstOrNull;
+    if (near == null) {
+      out.add(_Group(p, q.x, q.y));
+    } else {
+      near.places.add(p);
+    }
+  }
+  return out;
+}
+
 class _MapScreenState extends State<MapScreen> {
   final _map = MapController();
   String? _shown;
+  double _zoom = 13;
 
   List<_Place> _places(List<Event> events) {
     final byKey = <String, _Place>{};
@@ -108,6 +149,10 @@ class _MapScreenState extends State<MapScreen> {
           initialZoom: 13,
           minZoom: 4,
           interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
+          // regroup the venues when the zoom changes by a quarter step or more
+          onPositionChanged: (camera, _) {
+            if ((camera.zoom - _zoom).abs() >= 0.25) setState(() => _zoom = camera.zoom);
+          },
         ),
         children: [
           mapTiles(context),
@@ -122,25 +167,25 @@ class _MapScreenState extends State<MapScreen> {
                   child: Icon(Icons.home_rounded, size: 19, color: pal.paper),
                 ),
               ),
-            for (final p in places)
-              Marker(
-                point: p.point,
-                width: 44,
-                height: 44,
-                child: GestureDetector(
-                  onTap: () => _open(p),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: pal.ink,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: pal.paper, width: 2),
-                      boxShadow: const [BoxShadow(blurRadius: 5, color: Color(0x33000000))],
-                    ),
-                    alignment: Alignment.center,
-                    child: Text('${p.events.length}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: pal.paper)),
+            for (final g in _groups(places, _zoom))
+              if (g.places.length == 1)
+                Marker(
+                  point: g.first.point,
+                  width: 46,
+                  height: 46,
+                  alignment: Alignment.topCenter,
+                  child: GestureDetector(onTap: () => _open(g.first), child: _Pin(g.first.events.length)),
+                )
+              else
+                Marker(
+                  point: g.center,
+                  width: 46,
+                  height: 46,
+                  child: GestureDetector(
+                    onTap: () => _map.move(g.center, math.min(_zoom + 2, 18)),
+                    child: _Bunch(g.events),
                   ),
                 ),
-              ),
           ]),
           mapAttribution(context),
         ],
@@ -155,6 +200,60 @@ class _MapScreenState extends State<MapScreen> {
               onPressed: () => _map.move(home, 14),
               child: const Icon(Icons.my_location),
             ),
+    );
+  }
+}
+
+/// One venue: a coral pin, with a small count when it has more than one event.
+class _Pin extends StatelessWidget {
+  const _Pin(this.count);
+  final int count;
+
+  @override
+  // Icons.location_on's head is centered at (12, 9) of its 24 grid, 7 wide: at 46 px, (23, 17.25)
+  Widget build(BuildContext context) => SizedBox(
+        width: 46,
+        height: 46,
+        child: Stack(clipBehavior: Clip.none, children: [
+          const Icon(Icons.location_on, size: 46, color: _coral, shadows: [Shadow(blurRadius: 5, color: Color(0x66000000))]),
+          Positioned(
+            left: count > 1 ? 14 : 17,
+            top: count > 1 ? 8.25 : 11.25,
+            child: Container(
+              width: count > 1 ? 18 : 12,
+              height: count > 1 ? 18 : 12,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+              child: count > 1
+                  ? Text('$count', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _coral, height: 1))
+                  : null,
+            ),
+          ),
+        ]),
+      );
+}
+
+/// Several venues close together: a soft coral disc with the number of events, sized by it.
+class _Bunch extends StatelessWidget {
+  const _Bunch(this.count);
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = count < 10 ? 34.0 : (count < 50 ? 40.0 : 46.0);
+    return Center(
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: _coral,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 2.5),
+          boxShadow: const [BoxShadow(blurRadius: 6, color: Color(0x40000000)), BoxShadow(spreadRadius: 5, color: Color(0x33FF5A4E))],
+        ),
+        child: Text('$count', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+      ),
     );
   }
 }
