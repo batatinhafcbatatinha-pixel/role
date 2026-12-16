@@ -147,7 +147,7 @@ class Collector {
                     old
                       ..image = old.image ?? e.image
                       ..image2 = old.image2 ?? e.image2
-                      ..title = e.title
+                      ..title = old.category == 'futebol' ? e.title : cleanTitle(e.title)
                       ..start = e.start
                       ..priceFrom = e.priceFrom ?? old.priceFrom
                       ..soldOut = e.soldOut;
@@ -163,6 +163,8 @@ class Collector {
                     store.events[store.events.indexOf(old)] = e;
                     byId[e.id] = e;
                   } else {
+                    // kept from before: its title gets what cleaning there is now
+                    if (old.category != 'futebol') old.title = cleanTitle(old.title);
                     old
                       ..soldOut = e.soldOut
                       ..image ??= e.image;

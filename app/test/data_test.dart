@@ -511,6 +511,8 @@ void main() {
       expect(cleanTitle('Kid Abelha - Curitiba - 17/04/2027 - Venda Geral'), 'Kid Abelha');
       expect(cleanTitle('TRANQUILO APRESENTA YOÙN - CURITIBA (PR)'), 'TRANQUILO APRESENTA YOÙN');
       expect(cleanTitle('CLUBE DOS CANALHAS CURITIBA - PR'), 'CLUBE DOS CANALHAS');
+      expect(cleanTitle('INVASÃO ALIEN (CURITIBA)'), 'INVASÃO ALIEN');
+      expect(cleanTitle('Show (Curitiba/PR)'), 'Show');
       expect(cleanTitle('Orquestra Sinfônica de Curitiba'), 'Orquestra Sinfônica de Curitiba');
       place = portoAlegre;
       expect(cleanTitle('Skank em Porto Alegre'), 'Skank');
@@ -550,6 +552,11 @@ void main() {
         ],
       },
     ];
+    expect(
+      cleanSynopsis('Este filme possui aplicativo de acessibilidade. Baixe o App em: \n\nAndroid: https://play.google.com/x\niOS: https://apps.apple.com/y\n\nSinopse: Um horticultor silencioso.'),
+      'Um horticultor silencioso.',
+    );
+    expect(cleanSynopsis('Um filme.\n\nOutro parágrafo.'), 'Um filme.\n\nOutro parágrafo.');
     final s = parseShowings(json).single;
     expect(s.address, 'Av. Ipiranga, 100 – Centro');
     final noon = DateTime.parse('2026-12-17T12:00:00-03:00');

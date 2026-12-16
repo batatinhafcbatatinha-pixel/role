@@ -215,6 +215,7 @@ String cleanTitle(String title) {
   final city = _cityPattern();
   final uf = place.uf;
   final tail = [
+    RegExp('\\s*\\(\\s*$city(\\s*[-–/,]\\s*$uf)?\\s*\\)\\s*\$', caseSensitive: false),
     RegExp('(\\s*[-–|•:]\\s*|\\s+em\\s+)$city(\\s*[-–/,]?\\s*\\(?$uf\\)?)?\\s*\$', caseSensitive: false),
     RegExp('\\s+$city\\s*[-–/,]\\s*\\(?$uf\\)?\\s*\$', caseSensitive: false),
     RegExp(r'\s*[-–|•]\s*\d{1,2}[/.]\d{1,2}([/.]\d{2,4})?\s*$'),

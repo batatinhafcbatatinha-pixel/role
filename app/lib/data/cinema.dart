@@ -38,7 +38,7 @@ class Movie {
       title: '${j['title'] ?? ''}'.trim(),
       poster: image('PosterPortrait'),
       banner: image('PosterHorizontal'),
-      synopsis: '${j['synopsis'] ?? ''}'.trim(),
+      synopsis: cleanSynopsis('${j['synopsis'] ?? ''}'),
       rating: (j['contentRating'] as String?)?.trim(),
       minutes: int.tryParse('${j['duration'] ?? ''}'),
       genres: [for (final g in j['genres'] as List? ?? []) '$g'],
@@ -46,6 +46,18 @@ class Movie {
       url: j['siteURL'] as String?,
     );
   }
+}
+
+/// The synopsis without the accessibility-app notice and store links some films carry before it
+/// ("Este filme possui aplicativo de acessibilidade. Baixe o App em: … Sinopse: Um horticultor…").
+String cleanSynopsis(String s) {
+  final t = s.replaceAll('\r', '').trim();
+  final at = RegExp(r'(^|\n)\s*sinopse\s*:\s*', caseSensitive: false).firstMatch(t);
+  final body = at != null ? t.substring(at.end) : t;
+  return [
+    for (final line in body.split('\n'))
+      if (!line.contains(RegExp(r'https?://')) && !line.toLowerCase().contains('aplicativo de acessibilidade')) line,
+  ].join('\n').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
 }
 
 /// One session: the hour, when it really starts (a 00:01 session belongs to the next day), its
