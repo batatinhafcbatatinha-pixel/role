@@ -2,8 +2,8 @@
 
 # Rolê
 
-Todos os eventos de Porto Alegre num app só, sem conta. Shows, stand-up, teatro, circo, festas e os jogos de
-Grêmio e Inter, juntados dos sites de ingresso pelo próprio celular.
+Todos os eventos da sua cidade num app só, sem conta. Shows, stand-up, teatro, circo, festas, futebol e as
+sessões de cinema, juntados dos sites de ingresso pelo próprio celular. Funciona em qualquer cidade do Brasil.
 
 ## O que tem
 
@@ -11,14 +11,19 @@ Grêmio e Inter, juntados dos sites de ingresso pelo próprio celular.
   por menor preço ou pelo mais perto de você (se liberar a localização).
 - **Filtros:** só famosos, PCD, idoso, meia-entrada, ingresso solidário (quilo de alimento) e por tipo: shows,
   comédia, teatro, futebol, circo, infantil, festas.
+- **Cidade:** qualquer um dos 5.570 municípios; toque no nome da cidade no topo (ou em Ajustes) para buscar outra
+  ou pegar a mais perto de você.
 - **Só famosos:** entra quem tem muitos fãs no Deezer, ou artigo na Wikipédia sobre a pessoa, banda ou clube com
-  muitas notícias recentes, muitos leitores ou muitos seguidores nas redes. Jogos de Grêmio e Inter sempre contam.
+  muitas notícias recentes, muitos leitores ou muitos seguidores nas redes. Jogos dos grandes clubes e das séries
+  nacionais sempre contam.
 - **Detalhe:** descrição, preço por setor (inteira e meia), idoso, solidário, PCD, show de abertura, mapa e o
   botão de comprar, que abre o site de venda. Se mais de um site vende, você escolhe qual.
 - **Sem duplicados:** o mesmo show em dois sites vira um card só, com os dois sites para comprar.
-- **Mapa:** um ponto por local com quantos eventos ele tem; tocando, aparecem os eventos de lá. Com a localização
-  liberada, o mapa abre na sua casa.
-- **Meus clicados:** os eventos em que você tocou em Comprar, até o dia do evento.
+- **Cinema:** os filmes em cartaz na cidade (Ingresso.com) e, em cada um, as sessões por dia e por cinema,
+  dublado ou legendado, 3D, preço; tocar no horário abre a compra. Sessões que já começaram não aparecem.
+- **Mapa:** um ponto por local com quantos eventos ele tem; tocando, aparecem os eventos de lá. Abre na cidade, ou
+  na sua casa se a localização estiver liberada. Mapa do OpenStreetMap, sem chave.
+- **Salvos:** toque no marcador de qualquer card para guardar o evento; ele fica lá até o dia do evento.
 - **Ajustes:** tema claro, escuro ou do celular, e a localização liga e desliga quando quiser.
 - Eventos que já aconteceram somem sozinhos.
 
@@ -26,10 +31,16 @@ Grêmio e Inter, juntados dos sites de ingresso pelo próprio celular.
 
 Não tem servidor nem conta. Ao abrir, o app mostra na hora o que já tinha guardado e, por trás, lê os sites de
 ingresso, junta os eventos e completa os detalhes. Tudo fica guardado no celular, então das próximas vezes só os
-eventos novos custam alguma coisa. A localização e os seus cliques nunca saem do aparelho.
+eventos novos custam alguma coisa. A localização e os eventos salvos nunca saem do aparelho.
 
-Sites lidos hoje: Sympla (e Sympla Bileto), Uhuu, Clube do Ingresso, Ingresse, Ticketmaster, Fastix, Ticket360, Bilheteria Digital, Ticket for Fun e os jogos de futebol em Porto Alegre (Brasileirão, Gauchão,
-Copa do Brasil, Libertadores e Sul-Americana). Por enquanto só Porto Alegre.
+Sites lidos hoje: Sympla (e Sympla Bileto), Uhuu, Clube do Ingresso, Ingresse, Ticketmaster, Fastix, Ticket360,
+Bilheteria Digital, Ticket for Fun, os jogos de futebol na cidade (Brasileirão A, B e C, Copa do Brasil,
+Libertadores, Sul-Americana e os estaduais que a ESPN publica: Gaúcho, Paulista, Carioca, Mineiro e a Copa do
+Nordeste) e o cinema do Ingresso.com. Cada site é lido para a cidade escolhida; nas cidades menores alguns não têm
+nada.
+
+A lista de municípios vem de [kelvins/municipios-brasileiros](https://github.com/kelvins/municipios-brasileiros)
+(MIT).
 
 ## Compilar
 
@@ -43,8 +54,8 @@ flutter build ipa                             # iOS (precisa de um Mac)
 ```
 
 Para conferir os sites de verdade (quantos eventos cada um dá, pedidos, erros e limites de taxa), rode
-`LIVE=1 flutter test test/live_probe_test.dart` dentro de `app`. Leva uns 20 minutos: a primeira leitura completa
-faz cerca de 1.300 pedidos, devagar de propósito.
+`LIVE=1 flutter test test/live_probe_test.dart` dentro de `app` (`CITY="Curitiba/PR"` para outra cidade). Leva uns
+20 minutos: a primeira leitura completa faz cerca de 1.300 pedidos, devagar de propósito.
 
 ## Licença
 

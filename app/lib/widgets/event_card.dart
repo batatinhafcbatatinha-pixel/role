@@ -123,7 +123,7 @@ class EventCard extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              when(event.start, time: event.timeKnown),
+              eventWhen(event),
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.muted),
             ),
             const SizedBox(height: 3),

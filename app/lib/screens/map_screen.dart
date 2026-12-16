@@ -65,7 +65,7 @@ class _MapScreenState extends State<MapScreen> {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
                 leading: ClipRRect(borderRadius: BorderRadius.circular(8), child: SizedBox(width: 64, height: 52, child: EventImage(e, height: 52))),
                 title: Text(e.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text('${when(e.start, time: e.timeKnown)} · ${priceLine(e)}'),
+                subtitle: Text('${eventWhen(e)} · ${priceLine(e)}'),
                 onTap: () {
                   Navigator.pop(ctx);
                   openEvent(context, e);

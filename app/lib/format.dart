@@ -26,6 +26,16 @@ String when(DateTime d, {bool time = true}) {
   return time ? '$cap · ${hour(d)}' : cap;
 }
 
+/// The card's date: its start, or "Até sex, 18 de dez" for something that began on an earlier day
+/// and still runs (a season, an exhibition, a course), whose first day says nothing now.
+String eventWhen(Event e) {
+  final start = local(e.start);
+  final today = local(DateTime.now());
+  final began = DateTime(start.year, start.month, start.day).isBefore(DateTime(today.year, today.month, today.day));
+  if (began && e.end != null && !e.isOver) return 'Até ${when(e.endsAt, time: false).toLowerCase()}';
+  return when(e.start, time: e.timeKnown);
+}
+
 String longWhen(DateTime d, {bool time = true}) {
   final s = _longDay.format(local(d));
   final day = '${s[0].toUpperCase()}${s.substring(1)}';

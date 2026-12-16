@@ -104,10 +104,10 @@ class _CinemaScreenState extends State<CinemaScreen> {
             return GridView.builder(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 200,
-                mainAxisSpacing: 18,
-                crossAxisSpacing: 14,
-                childAspectRatio: 0.52,
+                maxCrossAxisExtent: 140,
+                mainAxisSpacing: 16,
+                crossAxisSpacing: 12,
+                childAspectRatio: 0.5,
               ),
               itemCount: list.length,
               itemBuilder: (_, i) => _Poster(list[i], onTap: () => _open(list[i])),
@@ -148,13 +148,13 @@ class _Poster extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Text(movie.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: bold(15, p.ink)),
+        Text(movie.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: bold(14, p.ink)),
         const SizedBox(height: 2),
         Text(
           [if (movie.rating != null) movie.rating!, if (movie.genres.isNotEmpty) movie.genres.first].join(' · '),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 13, color: p.muted),
+          style: TextStyle(fontSize: 12, color: p.muted),
         ),
       ]),
     );
@@ -249,9 +249,9 @@ class _MovieScreenState extends State<MovieScreen> {
   }
 
   String _dayLabel(String d) {
+    // days counted in the city's time, whatever the phone's zone
     final date = DateTime.parse(d);
-    final now = DateTime.now();
-    final days = DateTime(date.year, date.month, date.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+    final days = DateTime.utc(date.year, date.month, date.day).difference(DateTime.parse('${cityToday()}T00:00:00Z')).inDays;
     if (days == 0) return 'Hoje';
     if (days == 1) return 'Amanhã';
     final s = DateFormat("EEE d/MM", 'pt_BR').format(date).replaceAll('.', '');

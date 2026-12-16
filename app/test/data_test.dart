@@ -9,6 +9,8 @@ import 'package:role/data/event.dart';
 import 'package:role/data/cinema.dart';
 import 'package:role/data/fame.dart';
 import 'package:role/data/place.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:role/format.dart' show eventWhen;
 import 'package:role/data/geo.dart';
 import 'package:role/data/net.dart';
 import 'package:role/data/store.dart';
@@ -513,6 +515,17 @@ void main() {
       place = portoAlegre;
       expect(cleanTitle('Skank em Porto Alegre'), 'Skank');
     });
+  });
+
+  test('something running since an earlier day shows its end', () async {
+    await initializeDateFormatting('pt_BR');
+    final now = DateTime.now();
+    final course = ev('Curso', now.subtract(const Duration(days: 40)).toIso8601String())
+      ..category = 'outros'
+      ..end = now.add(const Duration(days: 2));
+    expect(eventWhen(course), startsWith('Até '));
+    final show = ev('Show', now.add(const Duration(days: 3)).toIso8601String());
+    expect(eventWhen(show), isNot(startsWith('Até')));
   });
 
   test('cinema: sessions by kind, past ones hidden', () {
