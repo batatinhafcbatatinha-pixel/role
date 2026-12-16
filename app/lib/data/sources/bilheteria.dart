@@ -38,7 +38,7 @@ Event? parseBilheteria(String html, String url) {
   final start = DateTime.parse('${day}T${(t?[1] ?? '21').padLeft(2, '0')}:${t?[2] ?? '00'}:00-03:00');
 
   final rawTitle = RegExp(r'<title>[^<|]*\|\s*Ingressos\s*([^<]+)</title>').firstMatch(html)?[1] ?? text.split('\n').first;
-  final title = htmlToText(rawTitle).replaceAll(RegExp(r'\s*[-–]\s*PORTO ALEGRE\s*$', caseSensitive: false), '').trim();
+  final title = htmlToText(rawTitle).replaceAll(RegExp(r'\s*[-–|]\s*PORTO ALEGRE\s*$', caseSensitive: false), '').trim();
 
   // sectors: a later lot (general sale) replaces an earlier one (presale) of the same name
   final prices = <String, double>{};

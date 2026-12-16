@@ -12,6 +12,9 @@ const _known = {
   'estadio beira-rio': [-30.06556, -51.23583],
   'beira-rio': [-30.06556, -51.23583],
   'estadio jose pinheiro borda': [-30.06556, -51.23583],
+  // ESPN's name for São José's stadium, which OpenStreetMap only knows as Passo d'Areia
+  "francisco novelletto neto (passo d'areia)": [-30.00661, -51.17361],
+  "estadio passo d'areia": [-30.00661, -51.17361],
 };
 
 class Geo {
@@ -21,12 +24,12 @@ class Geo {
 
   Future<List<double>?> _search(String q) async {
     final url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&q=${Uri.encodeQueryComponent(q)}';
-    final d = await net.json(url, headers: {'User-Agent': appUa}, tries: 2).catchError((_) => null);
+    final d = await net.json(url, headers: {'User-Agent': appUa}, tries: 2); // throws on failure: nothing is remembered
     if (d is List && d.isNotEmpty) return [double.parse(d[0]['lat']), double.parse(d[0]['lon'])];
     return null;
   }
 
-  /// Fills the venue's coordinates when missing.
+  /// Fills the venue's coordinates when missing. A failed search is not remembered (tried next time).
   Future<void> locate(Venue v) async {
     final name = v.name;
     if (v.located) {
@@ -37,8 +40,12 @@ class Geo {
     final key = fold(name);
     List<double>? hit = _known[key] ?? (store.venues[key]?.cast<double>());
     if (hit == null && !store.venues.containsKey(key)) {
-      hit = await _search('$name, ${v.city ?? 'Porto Alegre'}, RS') ?? (v.address != null ? await _search('${v.address}, Porto Alegre, RS') : null);
-      store.venues[key] = hit;
+      try {
+        hit = await _search('$name, ${v.city ?? 'Porto Alegre'}, RS') ?? (v.address != null ? await _search('${v.address}, Porto Alegre, RS') : null);
+        store.venues[key] = hit;
+      } catch (_) {
+        return;
+      }
     }
     if (hit != null) {
       v.lat = hit[0];

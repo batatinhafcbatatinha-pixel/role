@@ -29,7 +29,8 @@ final allSources = <EventSource>[Sympla(), Uhuu(), Clube(), Ingresse(), Ticketma
 
 /// Big clubs: any of their matches is a famous event.
 final _bigClubs = RegExp(r'gr[eê]mio|internacional', caseSensitive: false);
-const _noFameLookup = {'gastronomia', 'outros', 'esporte'};
+/// Dinners and sports are not looked up; "outros" is, as big shows with an unclear title land there.
+const _noFameLookup = {'gastronomia', 'esporte'};
 
 /// Derived fields from what the site gave: performers, discounts, sectors, opening act, price.
 void enrich(Event e) {
@@ -129,6 +130,17 @@ class Collector {
                       ..start = e.start
                       ..priceFrom = e.priceFrom ?? old.priceFrom
                       ..soldOut = e.soldOut;
+                  } else if (e.detailed) {
+                    // the listing gives everything (no detail page): take the new version, keep the fame answer
+                    enrich(e);
+                    if (e.category != 'futebol') {
+                      e
+                        ..famous = old.famous
+                        ..famousName = old.famousName
+                        ..fameChecked = old.fameChecked;
+                    }
+                    store.events[store.events.indexOf(old)] = e;
+                    byId[e.id] = e;
                   } else {
                     old
                       ..soldOut = e.soldOut
@@ -149,8 +161,8 @@ class Collector {
       touch();
       unawaited(store.save());
 
-      // 2. details of new events
-      final pending = [for (final e in store.events) if (!e.detailed && !e.isOver) e];
+      // 2. details of new events, soonest first (a site that asks to wait leaves the rest for next time)
+      final pending = [for (final e in store.events) if (!e.detailed && !e.isOver) e]..sort((a, b) => a.start.compareTo(b.start));
       final drop = <Event>{};
       await forEachLimit(pending, 3, (e) async {
         final src = sources.firstWhere((s) => s.name == _sourceOf(e), orElse: () => sources.first);

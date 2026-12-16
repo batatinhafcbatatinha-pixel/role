@@ -1,5 +1,6 @@
 // Ticket for Fun: few, big events. The home and the category pages embed them in Next.js data
-// (title, image, "Cidade, UF", venue name, every date); only Porto Alegre's are kept.
+// (title, image, "Cidade, UF", venue name, every date); only Porto Alegre's are kept. The category
+// pages are named by ids ("/categorias/nBMr7EMxcV7BRnHP"), read from the home's links.
 import 'dart:convert';
 
 import '../event.dart';
@@ -8,7 +9,10 @@ import '../parse.dart';
 import 'source.dart';
 
 const _base = 'https://www.ticketsforfun.com.br';
-const _pages = ['/', '/categorias/musica', '/categorias/festivais', '/categorias/teatro-e-musical', '/categorias/outros'];
+
+/// The category pages the home links to.
+List<String> t4fCategories(String html) =>
+    {for (final m in RegExp(r'"hrefAs":"(/categorias/[A-Za-z0-9_-]+)"').allMatches(html)) m[1]!}.toList();
 
 Iterable<Map> _walk(Object? o) sync* {
   if (o is Map) {
@@ -58,8 +62,9 @@ class T4f implements EventSource {
   @override
   Stream<List<Event>> list(Net net) async* {
     final seen = <String>{};
-    for (final p in _pages) {
-      final html = await net.text('$_base$p').catchError((_) => null);
+    final home = await net.text('$_base/') ?? '';
+    for (final p in ['/', ...t4fCategories(home)]) {
+      final html = p == '/' ? home : await net.text('$_base$p').catchError((_) => null);
       final batch = [
         for (final e in t4fEvents(html ?? ''))
           if (seen.add(e.id) && !unwanted(null, e.title)) e,

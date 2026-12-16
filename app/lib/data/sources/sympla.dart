@@ -29,9 +29,10 @@ class Sympla implements EventSource {
   }
 
   /// A listing card as an event. Bileto cards are final (their page is a closed app); the others
-  /// get details later.
+  /// get details later. Bileto sells big shows and writes the date in the title ("PITTY - 20/03/27"):
+  /// the date goes (the card shows it) and the kind is a show unless the title says otherwise.
   static Event? card(Map<String, Object?> c) {
-    final title = (c['title'] as String? ?? '').trim();
+    final title = (c['title'] as String? ?? '').replaceFirst(RegExp(r'\s+-\s+\d{1,2}[/.]\d{1,2}[/.]\d{2,4}\s*$'), '').trim();
     if (title.isEmpty || unwanted('', title)) return null;
     final id = (c['id'] as String).substring(2);
     final bileto = (c['id'] as String).startsWith('b-');
@@ -42,7 +43,7 @@ class Sympla implements EventSource {
     return Event(
       id: bileto ? 'bileto-$id' : 'sympla-$id',
       title: title,
-      category: category('', title),
+      category: category(bileto ? 'show' : '', title),
       start: DateTime.fromMillisecondsSinceEpoch(starts.toInt() * 1000, isUtc: true),
       end: ends != null && ends > starts ? DateTime.fromMillisecondsSinceEpoch(ends.toInt() * 1000, isUtc: true) : null,
       image: c['image'] as String?,

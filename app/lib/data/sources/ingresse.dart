@@ -6,7 +6,7 @@ import '../net.dart';
 import '../parse.dart';
 import 'source.dart';
 
-const _search = 'https://event-search.ingresse.com/1?state=RS&from=now&size=200';
+const _search = 'https://event-search.ingresse.com/1?state=RS&from=now';
 
 /// One search hit → one event per coming session in Porto Alegre.
 List<Event> ingresseEvents(Map s) {
@@ -52,9 +52,13 @@ class Ingresse implements EventSource {
 
   @override
   Stream<List<Event>> list(Net net) async* {
-    final d = await net.json(_search);
-    final hits = ((d as Map?)?['data'] as Map?)?['hits'] as List? ?? [];
-    yield [for (final h in hits) ...ingresseEvents((h as Map)['_source'] as Map? ?? {})];
+    // the search ignores `size` and answers 20 at a time: walk the pages with `offset`
+    for (var offset = 0; offset < 400; offset += 20) {
+      final d = await net.json('$_search&offset=$offset');
+      final hits = ((d as Map?)?['data'] as Map?)?['hits'] as List? ?? [];
+      yield [for (final h in hits) ...ingresseEvents((h as Map)['_source'] as Map? ?? {})];
+      if (hits.length < 20) break;
+    }
   }
 
   @override

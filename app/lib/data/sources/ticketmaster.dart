@@ -70,7 +70,7 @@ List<Event> parseTicketmaster(String html, String slug, {String? image}) {
         timeKnown: false,
         image: img,
         description: desc == null ? '' : htmlToText(desc),
-        venue: Venue(name: venue, address: addr['streetAddress'], city: 'Porto Alegre'),
+        venue: Venue(name: venue == null ? null : htmlToText(venue).trim(), address: addr['streetAddress'], city: 'Porto Alegre'),
         sources: [Source('Ticketmaster', url)],
         detailed: true,
       );
@@ -82,9 +82,9 @@ List<Event> parseTicketmaster(String html, String slug, {String? image}) {
   }
   final out = <Event>[];
   final seen = <String>{};
-  final text = html.replaceAll(r'<', '<').replaceAll(r'>', '>');
+  final text = html.replaceAll(r'\u003c', '<').replaceAll(r'\u003e', '>');
   for (final m in RegExp(r'(\d{2})/(\d{2})\s*[·•●|-]\s*([^<\n"\\]{3,60})').allMatches(text)) {
-    final venue = m[3]!.trim();
+    final venue = htmlToText(m[3]!).trim();
     final poa = isPoaVenue(venue) || fold('${addr['addressLocality'] ?? ''}') == 'porto alegre';
     if (!poa || !seen.add('${m[1]}${m[2]}')) continue;
     out.add(make(_dayMonth(int.parse(m[1]!), int.parse(m[2]!)), venue, '-${m[2]}${m[1]}'));

@@ -1,7 +1,9 @@
 // "Really famous": many fans on Deezer, or an encyclopedia article about a person, band, club or
 // show plus recent news, many Wikipedia readers or many followers (Instagram, X, YouTube counts that
-// Wikidata records). News and readers count only for a name with such an article, so a common
-// word never passes. Each name is looked up once a month, on the phone, and remembered.
+// Wikidata records). News and readers count only for a name with such an article, and news only for
+// names of two words or more: a one-word name ("Batida", "Réveillon") is also a common word, and
+// the news are about the word. Each name is looked up once a month, on the phone, and remembered;
+// a lookup that fails (no network, a site asking to wait) throws and is not remembered, so it is asked again.
 import 'net.dart';
 import 'parse.dart';
 import 'store.dart';
@@ -29,14 +31,14 @@ class Fame {
   final Store store;
   static const _ttl = Duration(days: 30);
   /// Bumped when the rules change, so answers kept on the phone are asked again.
-  static const version = 2;
+  static const version = 3;
   final _wiki = {'User-Agent': appUa};
 
   String _key(String name) => fold(name).replaceAll(RegExp(r'\s+'), ' ').trim();
   String _bare(String s) => fold(s).replaceAll(RegExp(r'[^a-z0-9]+'), '');
 
   Future<int> _deezer(String name) async {
-    final d = await net.json('https://api.deezer.com/search/artist?q=${Uri.encodeQueryComponent(name)}&limit=5', tries: 2).catchError((_) => null);
+    final d = await net.json('https://api.deezer.com/search/artist?q=${Uri.encodeQueryComponent(name)}&limit=5', tries: 2);
     for (final a in (d is Map ? d['data'] as List? ?? [] : [])) {
       if (_bare(a['name'] ?? '') == _bare(name)) return (a['nb_fan'] as num?)?.toInt() ?? 0;
     }
@@ -46,7 +48,7 @@ class Fame {
   Future<({String title, String? qid, String description})?> _article(String lang, String name) async {
     final q = 'https://$lang.wikipedia.org/w/api.php?action=query&format=json&generator=search'
         '&gsrsearch=${Uri.encodeQueryComponent(name)}&gsrlimit=3&prop=pageprops|description&redirects=1';
-    final d = await net.json(q, headers: _wiki, tries: 2).catchError((_) => null);
+    final d = await net.json(q, headers: _wiki, tries: 2);
     final pages = ((d is Map ? ((d['query'] as Map?)?['pages'] as Map?) : null) ?? {}).values.toList()
       ..sort((a, b) => ((a['index'] ?? 0) as num).compareTo((b['index'] ?? 0) as num));
     final want = fold(name).replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
@@ -62,7 +64,7 @@ class Fame {
 
   Future<({List<String> kinds, int followers})> _entity(String? qid) async {
     if (qid == null) return (kinds: <String>[], followers: 0);
-    final d = await net.json('https://www.wikidata.org/wiki/Special:EntityData/$qid.json', headers: _wiki, tries: 2).catchError((_) => null);
+    final d = await net.json('https://www.wikidata.org/wiki/Special:EntityData/$qid.json', headers: _wiki, tries: 2);
     final claims = (d is Map ? ((((d['entities'] as Map?)?[qid] as Map?)?['claims']) as Map?) : null) ?? {};
     final kinds = [for (final c in (claims['P31'] as List? ?? [])) ((c['mainsnak']?['datavalue']?['value'] as Map?)?['id'] as String?) ?? ''];
     var followers = 0;
@@ -79,7 +81,7 @@ class Fame {
     final start = end.subtract(const Duration(days: 60));
     final url = 'https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/$lang.wikipedia/all-access/user/'
         '${Uri.encodeComponent(title.replaceAll(' ', '_'))}/daily/${ymd(start)}/${ymd(end)}';
-    final d = await net.json(url, headers: _wiki, tries: 2).catchError((_) => null);
+    final d = await net.json(url, headers: _wiki, tries: 2);
     final items = d is Map ? d['items'] as List? ?? [] : [];
     if (items.isEmpty) return 0;
     return (items.fold<num>(0, (s, i) => s + (i['views'] as num)) / 61).round();
@@ -87,11 +89,11 @@ class Fame {
 
   Future<int> _news(String name) async {
     final q = Uri.encodeQueryComponent('"$name" when:30d');
-    final body = await net.text('https://news.google.com/rss/search?q=$q&hl=pt-BR&gl=BR&ceid=BR:pt-419', tries: 2).catchError((_) => null);
+    final body = await net.text('https://news.google.com/rss/search?q=$q&hl=pt-BR&gl=BR&ceid=BR:pt-419', tries: 2);
     return RegExp('<item>').allMatches(body ?? '').length;
   }
 
-  /// Why `name` is famous ("1639728 fãs no Deezer"), or null. Cached for 30 days.
+  /// Why `name` is famous ("1639728 fãs no Deezer"), or null. Cached for 30 days. Throws when a lookup failed.
   Future<String?> why(String name) async {
     final key = _key(name);
     final cached = store.fame[key];
@@ -112,7 +114,7 @@ class Fame {
         why = '$views visitas/dia na Wikipédia';
       } else if (e.followers >= FameRules.followers) {
         why = '${e.followers} seguidores nas redes';
-      } else {
+      } else if (name.trim().split(RegExp(r'\s+')).length >= 2) {
         final news = await _news(name);
         if (news >= FameRules.news30d) why = '$news notícias em 30 dias';
       }

@@ -77,7 +77,9 @@ class Futebol implements EventSource {
           if (m != null) out.add(m);
         }
       }
-      yield [for (final e in out) if (e.start.isAfter(now)) e];
+      // the board's own matches come again in their day's list: one each
+      final ids = <String>{};
+      yield [for (final e in out) if (e.start.isAfter(now) && ids.add(e.id)) e];
     }
   }
 

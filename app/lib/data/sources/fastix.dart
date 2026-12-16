@@ -1,6 +1,6 @@
 // Fastix: its site reads the events straight from its Supabase, with the public (anon) key every
 // visitor's browser gets. Listing, description, venue with coordinates and cover are open; prices
-// are not, so the cards say "Preço no site".
+// are not, so the cards say "Preço no site". The state is written either way ("RS" or "Rio Grande do Sul").
 import '../event.dart';
 import '../net.dart';
 import '../parse.dart';
@@ -48,7 +48,7 @@ class Fastix implements EventSource {
     final rows = await net.json(
       '$_api/rest/v1/events?select=id,name,slug,start_date,end_date,description,cover_mobile,cover_desktop,canceled_at,'
       'venue:venues!inner(city,state,name,formatted_address,latitude,longitude)'
-      '&venues.state=eq.RS&status=eq.public&start_date=gte.$today&order=start_date',
+      '&venues.state=in.(RS,%22Rio%20Grande%20do%20Sul%22)&status=eq.public&start_date=gte.$today&order=start_date',
       headers: {'apikey': _anon, 'Authorization': 'Bearer $_anon'},
     );
     yield [

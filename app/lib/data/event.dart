@@ -150,8 +150,12 @@ class Event {
         performers = performers ?? [],
         sectors = sectors ?? [];
 
-  /// When it is over: its end, or 5 hours after it starts.
-  DateTime get endsAt => end ?? start.add(const Duration(hours: 5));
+  /// When it is over: its end, or 5 hours after it starts. An end years after the start is a site's
+  /// "never ends" placeholder (Sympla writes the year 4209), not a date: the start counts then.
+  DateTime get endsAt {
+    final e = end;
+    return e != null && e.difference(start).inDays < 730 ? e : start.add(const Duration(hours: 5));
+  }
   bool get isOver => endsAt.isBefore(DateTime.now());
 
   factory Event.fromJson(Map<String, dynamic> j) => Event(

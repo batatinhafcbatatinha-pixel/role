@@ -1,12 +1,15 @@
 // Polite HTTP from the phone: a browser-like user agent, a pause between calls to the same host
-// (one a second for Wikimedia and OpenStreetMap, as they ask), retries with backoff.
+// (one a second for Wikimedia and OpenStreetMap, as they ask; Sympla's event API blocks a fast
+// client for minutes), retries with backoff. A host that answers 429 is left alone for the time
+// it asks (Retry-After, or longer for a Cloudflare challenge): later calls to it fail at once.
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
 const browserUa = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
-const appUa = 'RoleEventos/0.1 (agenda de eventos de Porto Alegre)';
+/// Wikimedia limits clients that do not say who they are to about ten calls: name the app and a contact.
+const appUa = 'RoleEventos/0.2 (https://github.com/batatinhafcbatatinha-pixel/role; agenda de eventos de Porto Alegre)';
 
 /// One request, kept to show what the app asked of each site.
 typedef NetHit = ({DateTime at, String method, String host, String path, int status, int ms, int bytes});
@@ -25,12 +28,33 @@ class Net {
     print('ROLE_NET $method $status ${ms}ms ${bytes}B ${u.host}${u.path}');
   }
   final _next = <String, DateTime>{};
+  /// Hosts that answered 429, and until when they are left alone.
+  final cooling = <String, DateTime>{};
 
-  Duration _gap(String host) =>
-      RegExp(r'wiki(pedia|media|data)\.org$|openstreetmap\.org$').hasMatch(host) ? const Duration(milliseconds: 1100) : const Duration(milliseconds: 350);
+  String _key(Uri u) => u.host.replaceFirst(RegExp(r'^[a-z]{2}\.'), '');
+
+  Duration _gap(String host) => switch (host) {
+        _ when RegExp(r'wiki(pedia|media|data)\.org$|openstreetmap\.org$').hasMatch(host) => const Duration(milliseconds: 1100),
+        'event-page.svc.sympla.com.br' => const Duration(milliseconds: 1200),
+        _ => const Duration(milliseconds: 350),
+      };
+
+  /// Throws when the host asked to be left alone and the time is not up.
+  void _checkCooling(Uri u) {
+    final until = cooling[_key(u)];
+    if (until != null && until.isAfter(DateTime.now())) throw Exception('HTTP 429 ${u.host}: aguardando até ${until.toIso8601String().substring(11, 19)}');
+  }
+
+  void _cool(Uri u, http.BaseResponse r) {
+    final asked = int.tryParse(r.headers['retry-after'] ?? '');
+    final wait = r.headers['cf-mitigated'] != null
+        ? const Duration(minutes: 15)
+        : Duration(seconds: (asked ?? 60).clamp(10, 1800));
+    cooling[_key(u)] = DateTime.now().add(wait);
+  }
 
   Future<void> _pace(Uri u) async {
-    final host = u.host.replaceFirst(RegExp(r'^[a-z]{2}\.'), '');
+    final host = _key(u);
     final now = DateTime.now();
     final at = _next[host] ?? now;
     final start = at.isAfter(now) ? at : now;
@@ -43,6 +67,7 @@ class Net {
     final u = Uri.parse(url);
     Object? last;
     for (var i = 0; i < tries; i++) {
+      _checkCooling(u);
       await _pace(u);
       final sw = Stopwatch()..start();
       try {
@@ -53,7 +78,11 @@ class Net {
         if (r.statusCode == 404) return null;
         if (r.statusCode < 300) return utf8.decode(r.bodyBytes, allowMalformed: true);
         last = 'HTTP ${r.statusCode} $url';
-        if (r.statusCode < 500 && r.statusCode != 429) break;
+        if (r.statusCode == 429) {
+          _cool(u, r);
+          break;
+        }
+        if (r.statusCode < 500) break;
       } catch (e) {
         _note('GET', u, 0, sw.elapsedMilliseconds, 0); // no answer: timeout or network error
         last = e;
@@ -70,10 +99,12 @@ class Net {
 
   Future<http.Response> post(String url, {Map<String, String> headers = const {}, Object? body}) async {
     final u = Uri.parse(url);
+    _checkCooling(u);
     await _pace(u);
     final sw = Stopwatch()..start();
     final r = await _client.post(u, headers: headers, body: body).timeout(const Duration(seconds: 20));
     _note('POST', u, r.statusCode, sw.elapsedMilliseconds, r.bodyBytes.length);
+    if (r.statusCode == 429) _cool(u, r);
     return r;
   }
 }
