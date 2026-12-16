@@ -4,9 +4,10 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import 'app_state.dart';
 import 'data/store.dart';
-import 'screens/clicked_screen.dart';
+import 'screens/cinema_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/map_screen.dart';
+import 'screens/saved_screen.dart';
 import 'screens/settings_screen.dart';
 import 'theme.dart';
 
@@ -80,7 +81,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final pages = const [HomeScreen(), MapScreen(), ClickedScreen(), SettingsScreen()];
+    final pages = const [HomeScreen(), CinemaScreen(), MapScreen(), SavedScreen(), SettingsScreen()];
     return Scaffold(
       body: IndexedStack(index: _tab, children: pages),
       bottomNavigationBar: _NavBar(index: _tab, onTap: (i) => setState(() => _tab = i)),
@@ -96,8 +97,9 @@ class _NavBar extends StatelessWidget {
 
   static const _items = [
     (Icons.home_outlined, Icons.home, 'Início'),
+    (Icons.movie_outlined, Icons.movie, 'Cinema'),
     (Icons.map_outlined, Icons.map, 'Mapa'),
-    (Icons.bookmark_border, Icons.bookmark, 'Clicados'),
+    (Icons.bookmark_border, Icons.bookmark, 'Salvos'),
     (Icons.settings_outlined, Icons.settings, 'Ajustes'),
   ];
 

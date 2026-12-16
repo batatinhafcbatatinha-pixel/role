@@ -1,5 +1,5 @@
 // Everything the app keeps on the phone, in one JSON file: the events, the fame and venue caches,
-// the events the person clicked to buy, and the settings. No account, nothing leaves the phone.
+// the events the person saved, and the settings. No account, nothing leaves the phone.
 import 'dart:convert';
 import 'dart:io';
 
@@ -14,8 +14,8 @@ class Store {
   List<Event> events = [];
   Map<String, Map<String, Object?>> fame = {};
   Map<String, List<dynamic>?> venues = {};
-  /// Clicked to buy: event (as it was), when, and on which site.
-  List<Map<String, Object?>> clicked = [];
+  /// Saved by the person: event id, the event as it was, and when.
+  List<Map<String, Object?>> saved = [];
   Map<String, Object?> settings = {};
   DateTime? updatedAt;
 
@@ -37,7 +37,8 @@ class Store {
       events = [for (final e in (j['events'] as List? ?? [])) Event.fromJson(Map<String, dynamic>.from(e))];
       fame = {for (final e in (j['fame'] as Map? ?? {}).entries) e.key as String: Map<String, Object?>.from(e.value)};
       venues = {for (final e in (j['venues'] as Map? ?? {}).entries) e.key as String: e.value as List?};
-      clicked = [for (final c in (j['clicked'] as List? ?? [])) Map<String, Object?>.from(c)];
+      // "clicked" is what older versions kept (events the person tapped Buy on): they become saved
+      saved = [for (final c in (j['saved'] as List? ?? j['clicked'] as List? ?? [])) Map<String, Object?>.from(c)];
       settings = Map<String, Object?>.from(j['settings'] ?? {});
       updatedAt = j['updatedAt'] != null ? DateTime.tryParse(j['updatedAt']) : null;
     } catch (_) {
@@ -63,7 +64,7 @@ class Store {
           'events': [for (final e in events) e.toJson()],
           'fame': fame,
           'venues': venues,
-          'clicked': clicked,
+          'saved': saved,
           'settings': settings,
           'updatedAt': updatedAt?.toIso8601String(),
         });

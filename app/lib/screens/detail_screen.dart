@@ -9,6 +9,7 @@ import '../format.dart';
 import '../widgets/event_card.dart';
 import '../theme.dart';
 import '../widgets/map_tiles.dart';
+import '../data/place.dart';
 
 class DetailScreen extends StatefulWidget {
   const DetailScreen({super.key, required this.event});
@@ -36,7 +37,6 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   Future<void> _buy() async {
-    final st = AppScope.read(context);
     if (e.sources.isEmpty) return;
     Source? s = e.sources.length == 1 ? e.sources.first : null;
     s ??= await showModalBottomSheet<Source>(
@@ -56,7 +56,6 @@ class _DetailScreenState extends State<DetailScreen> {
       ),
     );
     if (s == null) return;
-    st.markClicked(e, s);
     await launchUrl(Uri.parse(s.url), mode: LaunchMode.externalApplication);
   }
 
@@ -88,6 +87,20 @@ class _DetailScreenState extends State<DetailScreen> {
               ),
             ),
           ),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Material(
+                color: p.paper.withValues(alpha: 0.92),
+                shape: const CircleBorder(),
+                child: IconButton(
+                  tooltip: st.isSaved(e) ? 'Tirar dos salvos' : 'Salvar',
+                  icon: Icon(st.isSaved(e) ? Icons.bookmark : Icons.bookmark_border, color: p.ink, size: 20),
+                  onPressed: () => st.toggleSaved(e),
+                ),
+              ),
+            ),
+          ],
           flexibleSpace: FlexibleSpaceBar(background: Padding(padding: EdgeInsets.only(top: top), child: EventImage(e))),
         ),
         SliverPadding(
@@ -98,7 +111,7 @@ class _DetailScreenState extends State<DetailScreen> {
             _Line(icon: Icons.calendar_today_outlined, text: longWhen(e.start, time: e.timeKnown) + (e.timeKnown ? '' : '\nHorário no site de venda')),
             _Line(
               icon: Icons.place_outlined,
-              text: [e.venue.name, e.venue.address].whereType<String>().where((x) => x.isNotEmpty).join('\n').ifEmpty(e.venue.city ?? 'Porto Alegre'),
+              text: [e.venue.name, e.venue.address].whereType<String>().where((x) => x.isNotEmpty).join('\n').ifEmpty(e.venue.city ?? place.name),
               trailing: dist != null ? distance(dist) : null,
             ),
             if (e.opening != null) _Line(icon: Icons.mic_none, text: 'Abertura: ${e.opening}'),

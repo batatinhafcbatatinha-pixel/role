@@ -5,18 +5,19 @@ import '../event.dart';
 import '../net.dart';
 import '../parse.dart';
 import 'source.dart';
+import '../place.dart';
 
-const _search = 'https://event-search.ingresse.com/1?state=RS&from=now';
+String get _search => 'https://event-search.ingresse.com/1?state=${place.uf}&from=now';
 
-/// One search hit → one event per coming session in Porto Alegre.
+/// One search hit → one event per coming session in the city.
 List<Event> ingresseEvents(Map s) {
-  final place = s['place'] as Map? ?? {};
-  if (fold('${place['city'] ?? ''}') != 'porto alegre') return [];
+  final where = s['place'] as Map? ?? {};
+  if (!place.isNamed('${where['city'] ?? ''}')) return [];
   final title = '${s['title'] ?? ''}'.trim();
   if (title.isEmpty || unwanted(null, title)) return [];
   final cats = [for (final c in s['categories'] as List? ?? []) '${(c as Map)['slug'] ?? c['name']}'].join(' ');
   final desc = htmlToText('${s['description'] ?? ''}');
-  final loc = place['location'] as Map?;
+  final loc = where['location'] as Map?;
   final poster = s['poster'] as Map?;
   final url = 'https://www.ingresse.com/${s['slug']}';
   final now = DateTime.now();
@@ -32,9 +33,9 @@ List<Event> ingresseEvents(Map s) {
       image: poster?['large'] ?? poster?['medium'],
       description: desc,
       venue: Venue(
-        name: place['name'],
-        address: place['street'],
-        city: 'Porto Alegre',
+        name: where['name'],
+        address: where['street'],
+        city: place.name,
         lat: (loc?['lat'] as num?)?.toDouble(),
         lng: (loc?['lon'] as num?)?.toDouble(),
       ),

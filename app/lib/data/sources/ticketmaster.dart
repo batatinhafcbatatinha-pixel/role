@@ -1,12 +1,14 @@
 // Ticketmaster Brasil: the home lists the events on sale (cards with title, date, link and image).
 // Each event page has schema.org data: a single-date event names its city; a tour says
-// "Múltiplas datas" and lists "dd/mm · Venue" buttons, matched here against Porto Alegre venues.
+// "Múltiplas datas" and lists "dd/mm · Venue" buttons: a date is the city's when the venue names
+// the city, or is one of Porto Alegre's known venues.
 // The site gives the day but not the hour.
 import 'dart:convert';
 
 import '../event.dart';
 import '../net.dart';
 import '../parse.dart';
+import '../place.dart';
 import 'source.dart';
 import 'uhuu.dart' show uhuuDate;
 
@@ -24,6 +26,24 @@ bool isPoaVenue(String name) {
   final f = fold(name);
   return poaVenues.any(f.contains);
 }
+
+/// Words in an event's slug that tell its city, so other cities' pages are skipped without a visit.
+const _slugCities = {
+  'sao-paulo': 'São Paulo', 'rio-de-janeiro': 'Rio de Janeiro', '-rj': 'Rio de Janeiro', 'curitiba': 'Curitiba',
+  'belo-horizonte': 'Belo Horizonte', 'recife': 'Recife', 'florianopolis': 'Florianópolis',
+  'ribeirao-preto': 'Ribeirão Preto', 'qualistage': 'Rio de Janeiro', 'ruth-escobar': 'São Paulo',
+  'brava-arena': 'Rio de Janeiro', 'tokio-marine': 'São Paulo', 'cine-lido': 'Curitiba', 'suhai': 'São Paulo',
+  '-poa': 'Porto Alegre', 'porto-alegre': 'Porto Alegre',
+};
+
+/// Whether a page named by `slug` is surely in another city.
+bool otherCity(String slug) {
+  final cities = {for (final e in _slugCities.entries) if (slug.contains(e.key)) e.value};
+  return cities.isNotEmpty && !cities.any(place.isNamed);
+}
+
+/// Whether a tour button's venue is in the city.
+bool cityVenue(String venue) => fold(venue).contains(fold(place.name)) || (place == portoAlegre && isPoaVenue(venue));
 
 typedef TmCard = ({String slug, String title, String? image});
 
@@ -43,10 +63,10 @@ DateTime _dayMonth(int d, int m) {
   final now = DateTime.now();
   var y = now.year;
   if (DateTime(y, m, d).isBefore(DateTime(now.year, now.month, now.day))) y++;
-  return DateTime.parse('$y-${'$m'.padLeft(2, '0')}-${'$d'.padLeft(2, '0')}T21:00:00-03:00');
+  return DateTime.parse('$y-${'$m'.padLeft(2, '0')}-${'$d'.padLeft(2, '0')}T21:00:00${place.tz}');
 }
 
-/// An event page → its Porto Alegre dates.
+/// An event page → its dates in the city.
 List<Event> parseTicketmaster(String html, String slug, {String? image}) {
   Map? ld;
   for (final m in RegExp(r'<script[^>]*ld\+json[^>]*>(.*?)</script>', dotAll: true).allMatches(html)) {
@@ -57,7 +77,7 @@ List<Event> parseTicketmaster(String html, String slug, {String? image}) {
   }
   if (ld == null) return [];
   final url = '$_base/event/$slug';
-  final name = '${ld['name']}'.replaceAll(RegExp(r'\s*[-|–]\s*Porto Alegre\s*$', caseSensitive: false), '').trim();
+  final name = '${ld['name']}'.replaceAll(RegExp('\\s*[-|–]\\s*${RegExp.escape(place.name)}\\s*\$', caseSensitive: false), '').trim();
   final loc = ld['location'] as Map? ?? {};
   final addr = loc['address'] as Map? ?? {};
   final img = image ?? RegExp(r'og:image" content="([^"]+)"').firstMatch(html)?[1];
@@ -70,12 +90,13 @@ List<Event> parseTicketmaster(String html, String slug, {String? image}) {
         timeKnown: false,
         image: img,
         description: desc == null ? '' : htmlToText(desc),
-        venue: Venue(name: venue == null ? null : htmlToText(venue).trim(), address: addr['streetAddress'], city: 'Porto Alegre'),
+        venue: Venue(name: venue == null ? null : htmlToText(venue).trim(), address: addr['streetAddress'], city: place.name),
         sources: [Source('Ticketmaster', url)],
         detailed: true,
       );
 
-  if (fold('${addr['addressLocality'] ?? ''}') == 'porto alegre') {
+  final here = place.isNamed('${addr['addressLocality'] ?? ''}');
+  if (here) {
     final start = uhuuDate('${ld['description']}', '21:00');
     if (start != null) return [make(start, loc['name'], '')];
     // single venue, several days: fall through to the buttons
@@ -85,8 +106,7 @@ List<Event> parseTicketmaster(String html, String slug, {String? image}) {
   final text = html.replaceAll(r'\u003c', '<').replaceAll(r'\u003e', '>');
   for (final m in RegExp(r'(\d{2})/(\d{2})\s*[·•●|-]\s*([^<\n"\\]{3,60})').allMatches(text)) {
     final venue = htmlToText(m[3]!).trim();
-    final poa = isPoaVenue(venue) || fold('${addr['addressLocality'] ?? ''}') == 'porto alegre';
-    if (!poa || !seen.add('${m[1]}${m[2]}')) continue;
+    if (!(here || cityVenue(venue)) || !seen.add('${m[1]}${m[2]}')) continue;
     out.add(make(_dayMonth(int.parse(m[1]!), int.parse(m[2]!)), venue, '-${m[2]}${m[1]}'));
   }
   return out;
@@ -103,8 +123,7 @@ class Ticketmaster implements EventSource {
     if (cards.isEmpty) throw Exception('Ticketmaster: página sem eventos');
     final batch = <Event>[];
     for (final c in cards) {
-      // other cities' pages named by the slug are skipped without a visit
-      if (RegExp(r'(sao-paulo|rio-de-janeiro|-rj|curitiba|belo-horizonte|recife|florianopolis|ribeirao-preto|qualistage|ruth-escobar|brava-arena|tokio-marine|cine-lido|suhai)').hasMatch(c.slug)) continue;
+      if (otherCity(c.slug)) continue;
       final html = await net.text('$_base/event/${c.slug}').catchError((_) => null);
       if (html == null) continue;
       batch.addAll(parseTicketmaster(html, c.slug, image: c.image).where((e) => !unwanted(null, e.title)));

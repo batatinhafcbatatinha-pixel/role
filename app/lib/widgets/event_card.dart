@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../data/event.dart';
+import '../data/place.dart';
 import '../format.dart';
 import '../screens/detail_screen.dart';
 import '../theme.dart';
@@ -117,6 +118,7 @@ class EventCard extends StatelessWidget {
                     top: 8,
                     child: _Label(event.soldOut ? 'Esgotado' : 'Famoso'),
                   ),
+                Positioned(right: 6, top: 6, child: SaveButton(event)),
               ]),
             ),
             const SizedBox(height: 10),
@@ -128,7 +130,7 @@ class EventCard extends StatelessWidget {
             Text(event.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: bold(17, p.ink)),
             const SizedBox(height: 3),
             Text(
-              [event.venue.name ?? 'Porto Alegre', if (dist != null) distance(dist)].join(' · '),
+              [event.venue.name ?? event.venue.city ?? place.name, if (dist != null) distance(dist)].join(' · '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 14, color: p.muted),
@@ -147,6 +149,34 @@ class EventCard extends StatelessWidget {
               style: const TextStyle(fontSize: 14),
             ),
           ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// The bookmark on a card's picture: saves the event (or forgets it), without opening it.
+class SaveButton extends StatelessWidget {
+  const SaveButton(this.event, {super.key});
+  final Event event;
+
+  @override
+  Widget build(BuildContext context) {
+    final st = AppScope.of(context);
+    final saved = st.isSaved(event);
+    return Semantics(
+      button: true,
+      label: saved ? 'Tirar dos salvos' : 'Salvar',
+      child: Material(
+        color: const Color(0x99000000),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () => st.toggleSaved(event),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Icon(saved ? Icons.bookmark : Icons.bookmark_border, size: 22, color: Colors.white),
+          ),
         ),
       ),
     );

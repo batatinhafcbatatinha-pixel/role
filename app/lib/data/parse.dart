@@ -1,6 +1,7 @@
 // What ticket sites write in free text, turned into fields: half price, seniors, "1 kg of food"
 // tickets, accessibility (PCD), the opening act, the category and who performs.
 import 'event.dart';
+import 'place.dart';
 
 const _accents = {
   'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', //
@@ -188,7 +189,7 @@ List<String> performers(String title) {
   final out = <String>[];
   for (final p in [head, ...parts]) {
     final v = p.replaceAll(RegExp(r'\(.*?\)|\[.*?\]'), ' ').replaceAll(RegExp(r'[“”"«»]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
-    final f = fold(v).replaceAll(_noise, ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final f = fold(v).replaceAll(RegExp('\\b(em |de )?${RegExp.escape(fold(place.name))}\\b'), ' ').replaceAll(_noise, ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
     if (f.length < 3 || RegExp(r'^\d+$').hasMatch(f)) continue;
     final words = v.split(' ').where((w) {
       final fw = fold(w).replaceAll(RegExp(r"[^a-z0-9' ]"), '');
@@ -199,3 +200,37 @@ List<String> performers(String title) {
   }
   return out.take(4).toList();
 }
+
+const _loose = {'a': '[aáàâã]', 'e': '[eéê]', 'i': '[ií]', 'o': '[oóôõ]', 'u': '[uúü]', 'c': '[cç]'};
+
+/// The city's name as a pattern that takes it with or without accents, in any case.
+String _cityPattern() => [
+      for (final ch in fold(place.name).split('')) _loose[ch] ?? RegExp.escape(ch),
+    ].join();
+
+/// A title without what the card already says: the city ("- Curitiba (PR)", "em Curitiba"), the
+/// date ("- 17/04/2027") and sale notes ("- Venda Geral"). "Kid Abelha - Curitiba - 17/04/2027 -
+/// Venda Geral" → "Kid Abelha".
+String cleanTitle(String title) {
+  final city = _cityPattern();
+  final uf = place.uf;
+  final tail = [
+    RegExp('(\\s*[-–|•:]\\s*|\\s+em\\s+)$city(\\s*[-–/,]?\\s*\\(?$uf\\)?)?\\s*\$', caseSensitive: false),
+    RegExp('\\s+$city\\s*[-–/,]\\s*\\(?$uf\\)?\\s*\$', caseSensitive: false),
+    RegExp(r'\s*[-–|•]\s*\d{1,2}[/.]\d{1,2}([/.]\d{2,4})?\s*$'),
+    RegExp(r'\s*[-–|•]\s*(venda geral|pr[eé][- ]?venda|[uú]ltimos ingressos|ingressos)\s*$', caseSensitive: false),
+  ];
+  var t = title.trim();
+  for (var changed = true; changed;) {
+    changed = false;
+    for (final re in tail) {
+      final next = t.replaceFirst(re, '').trim();
+      if (next != t && next.length >= 3) {
+        t = next;
+        changed = true;
+      }
+    }
+  }
+  return t;
+}
+

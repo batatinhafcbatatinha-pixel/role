@@ -9,7 +9,7 @@ import 'package:http/http.dart' as http;
 
 const browserUa = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
 /// Wikimedia limits clients that do not say who they are to about ten calls: name the app and a contact.
-const appUa = 'RoleEventos/0.2 (https://github.com/batatinhafcbatatinha-pixel/role; agenda de eventos de Porto Alegre)';
+const appUa = 'RoleEventos/0.2 (https://github.com/batatinhafcbatatinha-pixel/role; agenda de eventos)';
 
 /// One request, kept to show what the app asked of each site.
 typedef NetHit = ({DateTime at, String method, String host, String path, int status, int ms, int bytes});

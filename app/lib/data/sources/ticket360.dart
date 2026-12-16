@@ -7,8 +7,9 @@ import '../event.dart';
 import '../net.dart';
 import '../parse.dart';
 import 'source.dart';
+import '../place.dart';
 
-const _city = 'https://www.ticket360.com.br/cidade/rs/porto-alegre';
+String get _city => 'https://www.ticket360.com.br/cidade/${place.uf.toLowerCase()}/${place.slug}';
 
 Iterable<dynamic> _ld(String html) sync* {
   for (final m in RegExp(r'<script[^>]*ld\+json[^>]*>(.*?)</script>', dotAll: true).allMatches(html)) {
@@ -27,19 +28,19 @@ List<String> t360Links(String html) => [
             if (it is Map && it['url'] is String) it['url'] as String,
     ];
 
-/// An event page → event (null if not in Porto Alegre or cancelled).
+/// An event page → event (null if not in the city or cancelled).
 Event? parseTicket360(String html, String url) {
   final ev = _ld(html).whereType<Map>().where((d) => '${d['@type']}'.endsWith('Event')).firstOrNull;
   if (ev == null) return null;
   final loc = ev['location'] as Map? ?? {};
   final addr = loc['address'] as Map? ?? {};
-  if (fold('${addr['addressLocality'] ?? ''}') != 'porto alegre') return null;
+  if (!place.isNamed('${addr['addressLocality'] ?? ''}')) return null;
   if ('${ev['eventStatus']}'.contains('Cancelled')) return null;
   final day = '${ev['startDate']}';
   final doors = RegExp(r'Abertura(?: da casa)?:\s*(?:<[^>]+>\s*)*(\d{1,2})h(\d{2})?').firstMatch(html);
   final start = DateTime.tryParse(day.length > 10
       ? day
-      : '${day}T${(doors?[1] ?? '21').padLeft(2, '0')}:${doors?[2] ?? '00'}:00-03:00');
+      : '${day}T${(doors?[1] ?? '21').padLeft(2, '0')}:${doors?[2] ?? '00'}:00${place.tz}');
   if (start == null) return null;
   final geo = loc['geo'] as Map?;
   final offers = ev['offers'] as Map? ?? {};
@@ -58,7 +59,7 @@ Event? parseTicket360(String html, String url) {
     venue: Venue(
       name: loc['name'],
       address: addr['streetAddress'],
-      city: 'Porto Alegre',
+      city: place.name,
       lat: (geo?['latitude'] as num?)?.toDouble(),
       lng: (geo?['longitude'] as num?)?.toDouble(),
     ),

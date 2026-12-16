@@ -5,6 +5,7 @@ import 'dart:math';
 import 'event.dart';
 import 'net.dart';
 import 'parse.dart';
+import 'place.dart';
 import 'store.dart';
 
 const _known = {
@@ -33,15 +34,15 @@ class Geo {
   Future<void> locate(Venue v) async {
     final name = v.name;
     if (v.located) {
-      if (name != null) store.venues.putIfAbsent(fold(name), () => [v.lat!, v.lng!]);
+      if (name != null) store.venues.putIfAbsent(venueKey(name), () => [v.lat!, v.lng!]);
       return;
     }
     if (name == null || name.isEmpty) return;
-    final key = fold(name);
-    List<double>? hit = _known[key] ?? (store.venues[key]?.cast<double>());
+    final key = venueKey(name);
+    List<double>? hit = (place == portoAlegre ? _known[fold(name)] : null) ?? (store.venues[key]?.cast<double>());
     if (hit == null && !store.venues.containsKey(key)) {
       try {
-        hit = await _search('$name, ${v.city ?? 'Porto Alegre'}, RS') ?? (v.address != null ? await _search('${v.address}, Porto Alegre, RS') : null);
+        hit = await _search('$name, ${place.name}, ${place.uf}') ?? (v.address != null ? await _search('${v.address}, ${place.name}, ${place.uf}') : null);
         store.venues[key] = hit;
       } catch (_) {
         return;
@@ -53,6 +54,9 @@ class Geo {
     }
   }
 }
+
+/// A venue's key in the kept coordinates: its name in its city (two cities have a "Teatro Municipal").
+String venueKey(String name) => place == portoAlegre ? fold(name) : '${fold(name)}|${place.slug}-${place.uf.toLowerCase()}';
 
 /// Distance in km between two points.
 double km(double lat1, double lng1, double lat2, double lng2) {

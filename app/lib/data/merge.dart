@@ -2,6 +2,7 @@
 // to buy from.
 import 'event.dart';
 import 'parse.dart';
+import 'place.dart';
 
 const _stop = {'de', 'da', 'do', 'das', 'dos', 'e', 'em', 'a', 'o', 'as', 'os', 'com', 'no', 'na', 'show', 'turne', 'tour', 'porto', 'alegre', 'rs', 'ao', 'vivo', 'the', 'ingresso', 'ingressos'};
 
@@ -11,8 +12,8 @@ Set<String> tokens(String title) => fold(title)
     .where((w) => w.length > 1 && !_stop.contains(w) && !RegExp(r'^\d+$').hasMatch(w))
     .toSet();
 
-/// Day of the event in Porto Alegre (UTC-3).
-String localDay(DateTime d) => d.toUtc().subtract(const Duration(hours: 3)).toIso8601String().substring(0, 10);
+/// Day of the event in the city's time.
+String localDay(DateTime d) => d.toUtc().add(Duration(hours: place.offset)).toIso8601String().substring(0, 10);
 
 bool sameEvent(Event a, Event b) {
   if (localDay(a.start) != localDay(b.start)) return false;

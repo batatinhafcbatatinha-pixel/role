@@ -1,14 +1,15 @@
 import 'package:intl/intl.dart';
 
 import 'data/event.dart';
+import 'data/place.dart';
 
 final _day = DateFormat("EEE, d 'de' MMM", 'pt_BR');
 final _longDay = DateFormat("EEEE, d 'de' MMMM 'de' y", 'pt_BR');
 final _money = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$', decimalDigits: 2);
 final _moneyRound = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$', decimalDigits: 0);
 
-/// Shown in Porto Alegre time whatever the phone's zone.
-DateTime local(DateTime d) => d.toUtc().subtract(const Duration(hours: 3));
+/// Shown in the city's time whatever the phone's zone.
+DateTime local(DateTime d) => d.toUtc().add(Duration(hours: place.offset));
 
 String hour(DateTime d) {
   final l = local(d);

@@ -4,17 +4,17 @@ import '../app_state.dart';
 import '../theme.dart';
 import '../widgets/event_card.dart';
 
-/// Events the person clicked to buy, coming ones only.
-class ClickedScreen extends StatelessWidget {
-  const ClickedScreen({super.key});
+/// Events the person saved, coming ones only.
+class SavedScreen extends StatelessWidget {
+  const SavedScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final st = AppScope.of(context);
-    final list = st.clicked;
+    final list = st.saved;
     final p = Palette.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Clicados'), centerTitle: false),
+      appBar: AppBar(title: const Text('Salvos'), centerTitle: false),
       body: list.isEmpty
           ? Padding(
               padding: const EdgeInsets.fromLTRB(32, 0, 32, 80),
@@ -23,7 +23,7 @@ class ClickedScreen extends StatelessWidget {
                 const SizedBox(height: 12),
                 Text('Nenhum evento ainda', style: bold(18, p.ink)),
                 const SizedBox(height: 6),
-                Text('Os eventos em que você tocar em Comprar ficam aqui até o dia do evento.', textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.4, color: p.muted)),
+                Text('Toque no marcador de um evento para salvar. Ele fica aqui até o dia do evento.', textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.4, color: p.muted)),
               ]),
             )
           : ListView.builder(
@@ -37,7 +37,7 @@ class ClickedScreen extends StatelessWidget {
                   padding: const EdgeInsets.only(right: 24),
                   child: Icon(Icons.delete_outline, color: p.muted),
                 ),
-                onDismissed: (_) => st.forgetClicked(list[i]),
+                onDismissed: (_) => st.toggleSaved(list[i]),
                 child: EventCard(list[i]),
               ),
             ),

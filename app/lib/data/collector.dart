@@ -28,12 +28,15 @@ import 'store.dart';
 final allSources = <EventSource>[Sympla(), Uhuu(), Clube(), Ingresse(), Ticketmaster(), Fastix(), Ticket360(), Bilheteria(), T4f(), Futebol()];
 
 /// Big clubs: any of their matches is a famous event.
-final _bigClubs = RegExp(r'gr[eê]mio|internacional', caseSensitive: false);
+final _bigClubs = RegExp(
+    r'gr[eê]mio|internacional|flamengo|fluminense|vasco|botafogo|corinthians|palmeiras|s[aã]o paulo|santos|cruzeiro|atl[eé]tico[- ]mg|atl[eé]tico mineiro|athletico|bahia|vit[oó]ria|sport|fortaleza|cear[aá]',
+    caseSensitive: false);
 /// Dinners and sports are not looked up; "outros" is, as big shows with an unclear title land there.
 const _noFameLookup = {'gastronomia', 'esporte'};
 
 /// Derived fields from what the site gave: performers, discounts, sectors, opening act, price.
 void enrich(Event e) {
+  if (e.category != 'futebol') e.title = cleanTitle(e.title);
   if (e.performers.isEmpty) e.performers = performers(e.title);
   final d = discounts([e.description, e.rules ?? ''].join('\n'), e.tickets);
   e
@@ -48,7 +51,7 @@ void enrich(Event e) {
   if (e.isFree) e.priceFrom = 0;
   if (e.category == 'futebol') {
     final big = e.performers.where(_bigClubs.hasMatch).firstOrNull;
-    e.famous = big != null || (e.league != null && e.league != 'Gauchão');
+    e.famous = big != null || (e.league != null && !regionalLeagues.contains(e.league));
     e.famousName = big;
     e.fameChecked = true;
   }
@@ -69,6 +72,19 @@ class Collector {
   late final Geo geo;
 
   bool running = false;
+  bool _cancelled = false;
+  Completer<void>? _done;
+
+  /// At most this many events get their details per refresh, soonest first; the rest on the next
+  /// refresh or when opened (a big city has thousands, and Sympla asks for one call a second).
+  static const detailsPerRefresh = 200;
+
+  /// Stops the running refresh (the city changed) and waits for it to let go.
+  Future<void> cancel() async {
+    if (!running) return;
+    _cancelled = true;
+    await _done?.future;
+  }
   /// Sites that failed in the last run (name → error), shown in Settings.
   final failures = <String, String>{};
 
@@ -85,6 +101,8 @@ class Collector {
   Future<void> refresh(void Function() changed) async {
     if (running) return;
     running = true;
+    _cancelled = false;
+    final done = _done = Completer<void>();
     var dirty = false;
     final tick = Timer.periodic(const Duration(milliseconds: 600), (_) {
       if (dirty) {
@@ -117,6 +135,7 @@ class Collector {
           () async {
             try {
               await for (final batch in s.list(net)) {
+                if (_cancelled) return;
                 for (final e in batch) {
                   seen.add(e.id);
                   final old = byId[e.id];
@@ -157,6 +176,7 @@ class Collector {
             }
           }(),
       ]);
+      if (_cancelled) return;
       // events a site no longer lists were cancelled or sold off: drop them (only for sites that answered)
       store.events.removeWhere((e) => !seen.contains(e.id) && complete.contains(_sourceOf(e)));
       if (complete.isNotEmpty) store.updatedAt = DateTime.now();
@@ -164,9 +184,10 @@ class Collector {
       unawaited(store.save());
 
       // 2. details of new events, soonest first (a site that asks to wait leaves the rest for next time)
-      final pending = [for (final e in store.events) if (!e.detailed && !e.isOver) e]..sort((a, b) => a.start.compareTo(b.start));
+      final pending = ([for (final e in store.events) if (!e.detailed && !e.isOver) e]..sort((a, b) => a.start.compareTo(b.start))).take(detailsPerRefresh);
       final drop = <Event>{};
       await forEachLimit(pending, 3, (e) async {
+        if (_cancelled) return;
         final src = sources.firstWhere((s) => s.name == _sourceOf(e), orElse: () => sources.first);
         final keep = await src.details(net, e);
         if (!keep) {
@@ -178,17 +199,20 @@ class Collector {
         touch();
       });
       store.events.removeWhere(drop.contains);
+      if (_cancelled) return;
       unawaited(store.save());
 
       // 3 and 4 at once (different hosts): venues by name, and who is famous
       await Future.wait([
         () async {
           for (final e in [...store.events]) {
+            if (_cancelled) return;
             if (!e.venue.located) await geo.locate(e.venue);
           }
           touch();
         }(),
         forEachLimit([for (final e in store.events) if (!e.fameChecked && !_noFameLookup.contains(e.category)) e], 3, (e) async {
+          if (_cancelled) return;
           for (final p in e.performers.take(2)) {
             if (await fame.why(p) != null) {
               e
@@ -205,7 +229,8 @@ class Collector {
     } finally {
       tick.cancel();
       running = false;
-      changed();
+      done.complete();
+      if (!_cancelled) changed();
     }
   }
 

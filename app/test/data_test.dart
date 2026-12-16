@@ -6,7 +6,9 @@ import 'package:http/testing.dart';
 import 'package:role/app_state.dart';
 import 'package:role/data/collector.dart';
 import 'package:role/data/event.dart';
+import 'package:role/data/cinema.dart';
 import 'package:role/data/fame.dart';
+import 'package:role/data/place.dart';
 import 'package:role/data/geo.dart';
 import 'package:role/data/net.dart';
 import 'package:role/data/store.dart';
@@ -462,6 +464,90 @@ void main() {
         Event(id: id, title: id, category: 'outros', start: now.add(Duration(days: startDays)), end: now.add(Duration(days: endDays)), venue: Venue());
     final store = Store.memory()..events.addAll([at('membership', -140, 16), at('museum', -24, 14), at('show', 3, 3)]);
     expect([for (final e in Collector(store).visible()) e.id], ['museum', 'show']);
+  });
+
+  group('any city', () {
+    tearDown(() => place = portoAlegre);
+
+    test('slug, zone and search', () {
+      const sjc = City('São José dos Campos', 'SP', -23.18, -45.88);
+      expect(sjc.slug, 'sao-jose-dos-campos');
+      expect(const City('Manaus', 'AM', -3.1, -60.0, offset: -4).tz, '-04:00');
+      expect(portoAlegre.tz, '-03:00');
+      final all = [portoAlegre, sjc, const City('São Paulo', 'SP', -23.55, -46.63, capital: true), const City('Pelotas', 'RS', -31.77, -52.34)];
+      expect(searchCities(all, 'sao paulo').first.name, 'São Paulo');
+      expect(searchCities(all, 'jose sp').single.name, 'São José dos Campos');
+      expect([for (final c in searchCities(all, '')) c.name], ['Porto Alegre', 'São Paulo'], reason: 'capitals when nothing is typed');
+      expect(nearestCity(all, -31.7, -52.3).name, 'Pelotas');
+    });
+
+    test('the bundled list has every municipality', () {
+      final all = parseCities(File('assets/cidades.json').readAsStringSync());
+      expect(all.length, greaterThan(5500));
+      expect(all.where((c) => c.capital), hasLength(27));
+      expect(all.firstWhere((c) => c.name == 'Rio Branco').offset, -5);
+    });
+
+    test('sources read the chosen city', () async {
+      place = const City('São Paulo', 'SP', -23.55, -46.63, capital: true);
+      final asked = <Uri>[];
+      final net = Net(MockClient((r) async {
+        asked.add(r.url);
+        return http.Response(jsonEncode({'data': {'hits': [
+          {'_source': {'id': 1, 'title': 'Show SP', 'slug': 's', 'place': {'city': 'São Paulo'}, 'sessions': [{'id': 1, 'dateTime': '2099-01-01T20:00:00-03:00'}]}},
+          {'_source': {'id': 2, 'title': 'Show POA', 'slug': 'p', 'place': {'city': 'Porto Alegre'}, 'sessions': [{'id': 2, 'dateTime': '2099-01-01T20:00:00-03:00'}]}},
+        ]}}), 200, headers: {'content-type': 'application/json; charset=utf-8'});
+      }));
+      final got = [await for (final b in Ingresse().list(net)) ...b];
+      expect(asked.first.queryParameters['state'], 'SP');
+      expect([for (final e in got) e.title], ['Show SP']);
+      expect(got.single.venue.city, 'São Paulo');
+      expect(performers('Skank em São Paulo'), ['Skank']);
+      expect(otherCity('jota-quest-sao-paulo'), isFalse);
+      expect(otherCity('maria-rita-poa'), isTrue);
+      place = const City('Curitiba', 'PR', -25.4, -49.3, capital: true);
+      expect(cleanTitle('Kid Abelha - Curitiba - 17/04/2027 - Venda Geral'), 'Kid Abelha');
+      expect(cleanTitle('TRANQUILO APRESENTA YOÙN - CURITIBA (PR)'), 'TRANQUILO APRESENTA YOÙN');
+      expect(cleanTitle('CLUBE DOS CANALHAS CURITIBA - PR'), 'CLUBE DOS CANALHAS');
+      expect(cleanTitle('Orquestra Sinfônica de Curitiba'), 'Orquestra Sinfônica de Curitiba');
+      place = portoAlegre;
+      expect(cleanTitle('Skank em Porto Alegre'), 'Skank');
+    });
+  });
+
+  test('cinema: sessions by kind, past ones hidden', () {
+    final json = [
+      {
+        'date': '2026-12-17',
+        'theaters': [
+          {
+            'name': 'Cine X', 'address': 'Av. Ipiranga', 'number': '100', 'neighborhood': 'Centro',
+            'geolocation': {'lat': -30.0, 'lng': -51.2},
+            'rooms': [
+              {'name': 'Sala 1', 'sessions': [
+                {'time': '22:00', 'price': 34.2, 'siteURL': 'https://checkout/1', 'realDate': {'localDate': '2026-12-17T22:00:00-03:00'},
+                  'types': [{'name': 'Normal', 'display': false}, {'name': 'Dublado', 'display': true}]},
+                {'time': '15:20', 'price': 30.0, 'siteURL': 'https://checkout/2', 'realDate': {'localDate': '2026-12-17T15:20:00-03:00'},
+                  'types': [{'name': 'Normal', 'display': false}, {'name': 'Dublado', 'display': true}]},
+                {'time': '00:01', 'price': 30.0, 'siteURL': 'https://checkout/3', 'date': {'localDate': '2026-12-17T00:01:00-03:00'}, 'realDate': {'localDate': '2026-12-18T00:01:00-03:00'},
+                  'types': [{'name': 'Legendado', 'display': true}, {'name': '3D', 'display': true}]},
+              ]},
+            ],
+          },
+        ],
+      },
+    ];
+    final s = parseShowings(json).single;
+    expect(s.address, 'Av. Ipiranga, 100 – Centro');
+    final noon = DateTime.parse('2026-12-17T12:00:00-03:00');
+    expect({for (final e in s.byKind(noon).entries) e.key: [for (final x in e.value) x.time]}, {
+      'Dublado': ['15:20', '22:00'],
+      'Legendado · 3D': ['00:01'],
+    });
+    final night = DateTime.parse('2026-12-17T23:00:00-03:00');
+    expect([for (final x in s.byKind(night).values.expand((l) => l)) x.time], ['00:01'], reason: 'the 00:01 session is past midnight');
+    expect(s.hasComing(DateTime.parse('2026-12-18T01:00:00-03:00')), isFalse);
+    expect(comingDays(['2026-12-16', '2026-12-17', '2026-12-18'], DateTime.parse('2026-12-17T10:00:00-03:00')), ['2026-12-17', '2026-12-18']);
   });
 }
 

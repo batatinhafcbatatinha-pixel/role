@@ -1,16 +1,17 @@
-// Sympla (and Sympla Bileto, its big-shows arm): the Porto Alegre listing is quick and gives the
+// Sympla (and Sympla Bileto, its big-shows arm): the city's listing is quick and gives the
 // cards; each event's page data and tickets (sector, price, half price) come later, as details.
 import '../event.dart';
 import '../net.dart';
 import '../parse.dart';
 import '../turbo.dart';
 import 'source.dart';
+import '../place.dart';
 
 class Sympla implements EventSource {
   @override
   String get name => 'Sympla';
 
-  static const _list = 'https://www.sympla.com.br/eventos.data?city=porto-alegre-rs&page=';
+  static String get _list => 'https://www.sympla.com.br/eventos.data?city=${place.slug}-${place.uf.toLowerCase()}&page=';
   static const _bff = 'https://event-page.svc.sympla.com.br/api/event-bff/purchase/event/';
 
   @override
@@ -47,7 +48,7 @@ class Sympla implements EventSource {
       start: DateTime.fromMillisecondsSinceEpoch(starts.toInt() * 1000, isUtc: true),
       end: ends != null && ends > starts ? DateTime.fromMillisecondsSinceEpoch(ends.toInt() * 1000, isUtc: true) : null,
       image: c['image'] as String?,
-      venue: Venue(city: 'Porto Alegre'),
+      venue: Venue(city: place.name),
       priceFrom: price != null ? price / 100 : null,
       isFree: c['isFree'] == true,
       soldOut: c['soldOut'] == true,
@@ -57,7 +58,7 @@ class Sympla implements EventSource {
     );
   }
 
-  static DateTime? _time(String? s) => s == null ? null : DateTime.tryParse('${s.replaceFirst(' ', 'T')}-03:00');
+  static DateTime? _time(String? s) => s == null ? null : DateTime.tryParse('${s.replaceFirst(' ', 'T')}${place.tz}');
 
   @override
   Future<bool> details(Net net, Event e) async {

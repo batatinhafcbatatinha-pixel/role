@@ -1,6 +1,6 @@
 // Clube do Ingresso: national site. The region is picked by a session cookie (POST filtrarEstados = RS),
 // then the home lists the state's events; each event page tells the city, the start time and every
-// ticket lot with its price (schema.org Products). Only Porto Alegre's are kept.
+// ticket lot with its price (schema.org Products). Only the city's are kept.
 import 'dart:convert';
 
 import '../event.dart';
@@ -8,6 +8,7 @@ import '../net.dart';
 import '../parse.dart';
 import 'source.dart';
 import 'uhuu.dart' show uhuuDate;
+import '../place.dart';
 
 const _base = 'https://www.clubedoingresso.com';
 
@@ -18,14 +19,14 @@ String? _class(String html, String cls) {
   return m == null ? null : _plain(m[1]!);
 }
 
-/// One event page → event, or null when it is not in Porto Alegre (or not an event).
+/// One event page → event, or null when it is not in the city (or not an event).
 Event? parseClube(String html, String url) {
   final title = RegExp(r'data-nome="([^"]+)"').firstMatch(html)?[1];
   if (title == null) return null;
   final local = RegExp(r'class="PageEvent__local">(.*?</div>\s*<div class="PageEvent__desc">.*?</div>)', dotAll: true).firstMatch(html)?[1] ?? '';
   final venueName = _class(local, 'PageEvent__subTitle');
   final address = _class(local, 'PageEvent__desc') ?? '';
-  if (!fold(address).contains('porto alegre')) return null;
+  if (!fold(address).contains(fold(place.name))) return null;
   final when = RegExp(r'class="PageEvent__select">\s*<div class="PageEvent__desc">([^<]+)<').firstMatch(html)?[1] ?? '';
   final start = uhuuDate(when, RegExp(r'In[ií]cio:?\s*(\d{1,2}[:h]\d{2})').firstMatch(when)?[1] ?? RegExp(r'\d{1,2}:\d{2}').firstMatch(when)?[0]);
   if (start == null) return null;
@@ -48,12 +49,12 @@ Event? parseClube(String html, String url) {
   final slug = Uri.parse(url).pathSegments.last;
   return Event(
     id: 'clube-$slug',
-    title: title.replaceAll(RegExp(r'\s+em Porto Alegre\s*$', caseSensitive: false), '').trim(),
+    title: title.replaceAll(RegExp('\\s+em ${RegExp.escape(place.name)}\\s*\$', caseSensitive: false), '').trim(),
     category: category(null, '$title ${htmlToText(desc)}'),
     start: start,
     image: RegExp(r'property="og:image" content="([^"]+)"').firstMatch(html)?[1],
     description: htmlToText(desc),
-    venue: Venue(name: venueName, address: address, city: 'Porto Alegre'),
+    venue: Venue(name: venueName, address: address, city: place.name),
     tickets: tickets,
     soldOut: tickets.isNotEmpty && soldOut,
     sources: [Source('Clube do Ingresso', url)],
@@ -69,7 +70,7 @@ class Clube implements EventSource {
   Stream<List<Event>> list(Net net) async* {
     // the region lives in the PHP session: open one, choose RS, read the home with it
     final first = await net.post('$_base/hotsite/filtrarEstados',
-        headers: {'User-Agent': browserUa, 'Content-Type': 'application/x-www-form-urlencoded'}, body: 'filtrar_estado=RS');
+        headers: {'User-Agent': browserUa, 'Content-Type': 'application/x-www-form-urlencoded'}, body: 'filtrar_estado=${place.uf}');
     final cookie = RegExp(r'PHPSESSID=[^;]+').firstMatch(first.headers['set-cookie'] ?? '')?[0];
     if (cookie == null) throw Exception('Clube do Ingresso: sem sessão');
     final home = await net.text('$_base/', headers: {'Cookie': cookie}) ?? '';

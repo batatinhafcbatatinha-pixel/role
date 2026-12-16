@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import '../app_state.dart';
 import '../data/collector.dart';
 import '../theme.dart';
+import 'city_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -32,6 +33,14 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
           ]),
+        ),
+        const _Header('Cidade'),
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+          title: Text(st.city.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text('Eventos, cinema e mapa desta cidade', style: TextStyle(color: p.muted)),
+          trailing: Icon(Icons.chevron_right, color: p.muted),
+          onTap: () => pickCity(context),
         ),
         const _Header('Localização'),
         SwitchListTile(

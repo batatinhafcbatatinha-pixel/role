@@ -5,6 +5,7 @@ import '../data/event.dart';
 import '../format.dart';
 import '../theme.dart';
 import '../widgets/event_card.dart';
+import 'city_screen.dart';
 
 /// Section a date falls in, when the list is in date order: hoje, amanhã, este fim de semana,
 /// esta semana, then by month.
@@ -64,7 +65,7 @@ class HomeScreen extends StatelessWidget {
                   child: _Empty(
                     title: st.refreshing ? 'Buscando os eventos…' : 'Nenhum evento ainda',
                     text: st.refreshing
-                        ? 'Lendo os sites de ingresso de Porto Alegre. Da próxima vez abre na hora.'
+                        ? 'Lendo os sites de ingresso de ${st.city.name}. Da próxima vez abre na hora.'
                         : 'Sem internet ou os sites não responderam. Puxe para baixo para tentar de novo.',
                     busy: st.refreshing,
                   ),
@@ -109,7 +110,14 @@ class _Header extends StatelessWidget {
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Porto Alegre', style: bold(28, p.ink)),
+            InkWell(
+              onTap: () => pickCity(context),
+              borderRadius: BorderRadius.circular(8),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(child: Text(st.city.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: bold(28, p.ink))),
+                Icon(Icons.expand_more, color: p.muted),
+              ]),
+            ),
             const SizedBox(height: 2),
             Text(
               st.refreshing ? 'Atualizando…' : (n == 0 ? 'Eventos da cidade' : '$n eventos'),

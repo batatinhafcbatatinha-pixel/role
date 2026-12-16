@@ -1,9 +1,10 @@
-// Uhuu: Porto Alegre events from the home page and the city search, then each event page
+// Uhuu: the city's events from the home page and the city search, then each event page
 // (title, date, venue with coordinates, starting price, description and ticket rules).
 import '../event.dart';
 import '../net.dart';
 import '../parse.dart';
 import 'source.dart';
+import '../place.dart';
 
 const _months = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
@@ -24,7 +25,7 @@ DateTime? uhuuDate(String day, String? time) {
   if (month == 0) return null;
   final t = RegExp(r'(\d{1,2})[:h](\d{2})').firstMatch(time ?? '');
   String two(Object n) => n.toString().padLeft(2, '0');
-  return DateTime.parse('${m[3]}-${two(month)}-${two(m[1]!)}T${two(t?[1] ?? '20')}:${t?[2] ?? '00'}:00-03:00');
+  return DateTime.parse('${m[3]}-${two(month)}-${two(m[1]!)}T${two(t?[1] ?? '20')}:${t?[2] ?? '00'}:00${place.tz}');
 }
 
 Event? parseUhuu(String html, String url) {
@@ -66,14 +67,14 @@ class Uhuu implements EventSource {
   @override
   String get name => 'Uhuu';
 
-  static const _pages = ['https://uhuu.com/', 'https://uhuu.com/busca?cidade=porto-alegre'];
+  static List<String> get _pages => ['https://uhuu.com/', 'https://uhuu.com/busca?cidade=${place.slug}'];
 
   @override
   Stream<List<Event>> list(Net net) async* {
     final urls = <String>{};
     for (final p in _pages) {
       final html = await net.text(p).catchError((_) => null);
-      for (final m in RegExp(r'https://uhuu\.com/evento/rs/porto-alegre/[a-z0-9-]+').allMatches(html ?? '')) {
+      for (final m in RegExp('https://uhuu\\.com/evento/${place.uf.toLowerCase()}/${place.slug}/[a-z0-9-]+').allMatches(html ?? '')) {
         urls.add(m[0]!);
       }
     }

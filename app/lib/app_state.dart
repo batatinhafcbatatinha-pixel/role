@@ -1,14 +1,19 @@
 // The app's state: the events (from the phone, refreshed in the background), the filters and
-// order of the home, the person's location (only if they allow it), the theme and the events they
-// clicked to buy.
+// order of the home, the city, the person's location (only if they allow it), the theme and the
+// events they saved.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:geolocator/geolocator.dart';
 
+import 'data/cinema.dart';
 import 'data/collector.dart';
 import 'data/event.dart';
 import 'data/geo.dart';
 import 'data/net.dart';
 import 'data/parse.dart' show fold;
+import 'data/place.dart';
 import 'data/store.dart';
 
 enum SortBy { date, price, distance }
@@ -50,16 +55,16 @@ class Filters {
       (!solidario || e.solidario != null);
 }
 
-/// Porto Alegre's center, for the map when the person does not share where they are.
-const poaCenter = (lat: -30.0346, lng: -51.2177);
-
 class AppState extends ChangeNotifier {
   AppState(this.store) : collector = Collector(store) {
+    cinema = Cinema(collector.net);
+    place = City.fromJson(store.settings['city']) ?? portoAlegre;
     _events = collector.visible();
   }
 
   final Store store;
   final Collector collector;
+  late final Cinema cinema;
   List<Event> _events = [];
   final filters = Filters();
   SortBy sortBy = SortBy.date;
@@ -144,6 +149,38 @@ class AppState extends ChangeNotifier {
     return _events.where((x) => x.id == e.id).firstOrNull ?? e;
   }
 
+  // ---- city
+
+  City get city => place;
+
+  List<City>? _cities;
+
+  /// Every Brazilian municipality (read once from the app's files).
+  Future<List<City>> cities() async => _cities ??= parseCities(await rootBundle.loadString('assets/cidades.json'));
+
+  /// Shows another city: what the phone kept of the old one goes, and its sites are read.
+  Future<void> setCity(City c) async {
+    if (c == place) return;
+    await collector.cancel();
+    place = c;
+    store.settings['city'] = c.toJson();
+    store.events.clear();
+    store.updatedAt = null;
+    _events = [];
+    filters.clear();
+    if (sortBy == SortBy.distance && position == null) sortBy = SortBy.date;
+    await store.save();
+    notifyListeners();
+    unawaited(refresh());
+  }
+
+  /// The municipality where the person is, when location is on and known.
+  Future<City?> cityHere() async {
+    final p = position;
+    if (p == null) return null;
+    return nearestCity(await cities(), p.latitude, p.longitude);
+  }
+
   // ---- settings
 
   ThemeMode get themeMode => switch (store.settings['theme']) {
@@ -206,13 +243,14 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  // ---- clicked to buy
+  // ---- saved
 
-  List<Event> get clicked {
+  /// Saved events still to come, soonest first (as kept, or as the sites now show them).
+  List<Event> get saved {
     final out = <Event>[];
-    for (final c in store.clicked) {
+    for (final c in store.saved) {
       final id = c['id'] as String;
-      final live = _events.where((e) => e.id == id || e.sources.any((s) => s.url == c['url'])).firstOrNull;
+      final live = _events.where((e) => e.id == id).firstOrNull;
       final e = live ?? Event.fromJson(Map<String, dynamic>.from(c['event'] as Map));
       if (!e.isOver) out.add(e);
     }
@@ -220,22 +258,20 @@ class AppState extends ChangeNotifier {
     return out;
   }
 
-  bool wasClicked(Event e) => store.clicked.any((c) => c['id'] == e.id);
+  bool isSaved(Event e) => store.saved.any((c) => c['id'] == e.id);
 
-  void markClicked(Event e, Source s) {
-    store.clicked.removeWhere((c) => c['id'] == e.id);
-    store.clicked.add({'id': e.id, 'url': s.url, 'site': s.site, 'at': DateTime.now().toIso8601String(), 'event': e.toJson()});
+  /// Saves the event, or forgets it when it was saved.
+  void toggleSaved(Event e) {
+    if (isSaved(e)) {
+      store.saved.removeWhere((c) => c['id'] == e.id);
+    } else {
+      store.saved.add({'id': e.id, 'at': DateTime.now().toIso8601String(), 'event': e.toJson()});
+    }
     // events that are over leave the list for good
-    store.clicked.removeWhere((c) {
+    store.saved.removeWhere((c) {
       final ev = c['event'];
       return ev is Map && Event.fromJson(Map<String, dynamic>.from(ev)).isOver;
     });
-    store.save();
-    notifyListeners();
-  }
-
-  void forgetClicked(Event e) {
-    store.clicked.removeWhere((c) => c['id'] == e.id);
     store.save();
     notifyListeners();
   }

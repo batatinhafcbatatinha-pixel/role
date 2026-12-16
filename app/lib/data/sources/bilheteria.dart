@@ -6,15 +6,16 @@ import '../net.dart';
 import '../parse.dart';
 import 'source.dart';
 import 'uhuu.dart' show uhuuDate;
+import '../place.dart';
 
 const _base = 'https://www.bilheteriadigital.com';
 
-/// Event paths of the state's list that are in Porto Alegre.
+/// Event paths of the state's list that are in the city.
 List<String> bilheteriaLinks(String html) {
   final out = <String>[];
   for (final m in RegExp(r'<li class="box-li-evento">\s*<a href="(/[^"]+)"(.*?)</li>\s*</ul>', dotAll: true).allMatches(html)) {
     final city = RegExp(r'class="cidade-box-evento">([^<]*)<').firstMatch(m[2]!)?[1] ?? '';
-    if (fold(city).contains('porto alegre') && !out.contains(m[1])) out.add(m[1]!);
+    if (fold(city).contains(fold(place.name)) && !out.contains(m[1])) out.add(m[1]!);
   }
   return out;
 }
@@ -35,10 +36,10 @@ Event? parseBilheteria(String html, String url) {
       RegExp(r'In[íi]cio(?: do show)?:\s*(\d{1,2})[:h](\d{2})?', caseSensitive: false).firstMatch(text);
   final doors = RegExp(r'Abertura(?: da casa| dos port[õo]es)?:\s*(\d{1,2})[:h](\d{2})?', caseSensitive: false).firstMatch(text);
   final t = time ?? doors;
-  final start = DateTime.parse('${day}T${(t?[1] ?? '21').padLeft(2, '0')}:${t?[2] ?? '00'}:00-03:00');
+  final start = DateTime.parse('${day}T${(t?[1] ?? '21').padLeft(2, '0')}:${t?[2] ?? '00'}:00${place.tz}');
 
   final rawTitle = RegExp(r'<title>[^<|]*\|\s*Ingressos\s*([^<]+)</title>').firstMatch(html)?[1] ?? text.split('\n').first;
-  final title = htmlToText(rawTitle).replaceAll(RegExp(r'\s*[-–|]\s*PORTO ALEGRE\s*$', caseSensitive: false), '').trim();
+  final title = htmlToText(rawTitle).replaceAll(RegExp('\\s*[-–|]\\s*${RegExp.escape(place.name)}\\s*\$', caseSensitive: false), '').trim();
 
   // sectors: a later lot (general sale) replaces an earlier one (presale) of the same name
   final prices = <String, double>{};
@@ -56,7 +57,7 @@ Event? parseBilheteria(String html, String url) {
     image: RegExp(r'property="og:image" content="([^"]+)"').firstMatch(html)?[1],
     description: rulesAt > 0 ? text.substring(0, rulesAt).trim() : text,
     rules: rulesAt > 0 ? text.substring(rulesAt).trim() : null,
-    venue: Venue(name: _field(text, 'Local'), address: _field(text, 'Endereço'), city: 'Porto Alegre'),
+    venue: Venue(name: _field(text, 'Local'), address: _field(text, 'Endereço'), city: place.name),
     tickets: [for (final p in prices.entries) Ticket(p.key, p.value)],
     sources: [Source('Bilheteria Digital', url)],
     detailed: true,
@@ -69,7 +70,7 @@ class Bilheteria implements EventSource {
 
   @override
   Stream<List<Event>> list(Net net) async* {
-    final links = bilheteriaLinks(await net.text('$_base/RS/as/1') ?? '');
+    final links = bilheteriaLinks(await net.text('$_base/${place.uf}/as/1') ?? '');
     final batch = <Event>[];
     for (final p in links) {
       final html = await net.text('$_base$p').catchError((_) => null);
