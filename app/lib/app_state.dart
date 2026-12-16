@@ -133,8 +133,15 @@ class AppState extends ChangeNotifier {
   /// Requests made since the app opened.
   List<NetHit> get requests => collector.net.log;
 
-  /// Refreshes only when the last one is older than [maxAge] (opening or coming back to the app).
-  Future<void> refreshIfOld({Duration maxAge = const Duration(minutes: 30)}) async {
+  /// How old the events may get before opening the app reads the sites again. A day: new shows and
+  /// sold-out ones show up by the next day, and the phone is spared some hundred requests each time
+  /// the app is opened. Pulling the list down (or "Atualizar agora") reads them whenever wanted.
+  static const autoRefreshAge = Duration(days: 1);
+
+  /// Refreshes only when the last complete one is older than [maxAge] (opening or coming back to the
+  /// app). One that was cut short (the app closed, the city changed) leaves the date as it was, so
+  /// the next opening finishes it.
+  Future<void> refreshIfOld({Duration maxAge = autoRefreshAge}) async {
     final last = updatedAt;
     if (last == null || DateTime.now().difference(last) > maxAge) await refresh();
   }

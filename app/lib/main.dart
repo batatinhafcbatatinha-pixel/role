@@ -57,6 +57,7 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
   int _tab = 0;
+  final _opened = {0};
 
   @override
   void initState() {
@@ -70,7 +71,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  // coming back to the app refreshes too, quietly, if the last time was a while ago
+  // coming back to the app refreshes too, quietly, if the last time was over a day ago
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s != AppLifecycleState.resumed) return;
@@ -81,10 +82,13 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final pages = const [HomeScreen(), CinemaScreen(), MapScreen(), SavedScreen(), SettingsScreen()];
+    const pages = [HomeScreen(), CinemaScreen(), MapScreen(), SavedScreen(), SettingsScreen()];
+    // a tab is built the first time it is opened (Cinema asks Ingresso.com only then), and kept after
     return Scaffold(
-      body: IndexedStack(index: _tab, children: pages),
-      bottomNavigationBar: _NavBar(index: _tab, onTap: (i) => setState(() => _tab = i)),
+      body: IndexedStack(index: _tab, children: [
+        for (var i = 0; i < pages.length; i++) _opened.contains(i) ? pages[i] : const SizedBox.shrink(),
+      ]),
+      bottomNavigationBar: _NavBar(index: _tab, onTap: (i) => setState(() => _opened.add(_tab = i))),
     );
   }
 }

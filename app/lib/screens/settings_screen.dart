@@ -68,7 +68,7 @@ class SettingsScreen extends StatelessWidget {
           contentPadding: const EdgeInsets.symmetric(horizontal: 20),
           title: Text(st.refreshing ? 'Atualizando…' : 'Atualizar agora', style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(
-            updated == null ? 'Ainda não atualizado' : 'Última vez ${_ago(updated)}. Também atualiza sozinho quando você abre o app.',
+            updated == null ? 'Ainda não atualizado' : 'Última vez ${_ago(updated)}. Atualiza sozinho uma vez por dia, quando você abre o app.',
             style: TextStyle(color: p.muted),
           ),
           trailing: st.refreshing

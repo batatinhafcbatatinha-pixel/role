@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
@@ -52,7 +54,12 @@ class HomeScreen extends StatelessWidget {
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
-          onRefresh: st.refresh,
+          // the refresh goes on in the background (the header says "Atualizando…"); the spinner only
+          // acknowledges the pull, instead of covering the list for the minutes details take
+          onRefresh: () async {
+            if (!st.refreshing) unawaited(st.refresh());
+            await Future<void>.delayed(const Duration(milliseconds: 700));
+          },
           child: CustomScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             slivers: [
