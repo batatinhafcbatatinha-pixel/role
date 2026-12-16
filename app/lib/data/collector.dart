@@ -72,9 +72,11 @@ class Collector {
   /// Sites that failed in the last run (name → error), shown in Settings.
   final failures = <String, String>{};
 
-  /// The events to show: not over, one per real event.
+  /// The events to show: not over, one per real event. Something that began more than 60 days ago
+  /// and still runs is a membership or a pass ("Associação na ATC-RS - Network 2026"), not a night out.
   List<Event> visible() {
-    final live = [for (final e in store.events) if (!e.isOver) e];
+    final since = DateTime.now().subtract(const Duration(days: 60));
+    final live = [for (final e in store.events) if (!e.isOver && e.start.isAfter(since)) e];
     final out = dedupe(live)..sort((a, b) => a.start.compareTo(b.start));
     return out;
   }

@@ -451,6 +451,14 @@ void main() {
     final season = Event(id: 'b', title: 'Museu', category: 'outros', start: DateTime.now().subtract(const Duration(days: 20)), end: DateTime.now().add(const Duration(days: 14)), venue: Venue());
     expect(season.isOver, isFalse);
   });
+
+  test('something running for months is not shown', () {
+    final now = DateTime.now();
+    Event at(String id, int startDays, int endDays) =>
+        Event(id: id, title: id, category: 'outros', start: now.add(Duration(days: startDays)), end: now.add(Duration(days: endDays)), venue: Venue());
+    final store = Store.memory()..events.addAll([at('membership', -140, 16), at('museum', -24, 14), at('show', 3, 3)]);
+    expect([for (final e in Collector(store).visible()) e.id], ['museum', 'show']);
+  });
 }
 
 
