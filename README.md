@@ -5,6 +5,14 @@
 Todos os eventos da sua cidade num app só, sem conta. Shows, stand-up, teatro, circo, festas, futebol e as
 sessões de cinema, juntados dos sites de ingresso pelo próprio celular. Funciona em qualquer cidade do Brasil.
 
+<p>
+  <img src="docs/screenshots/inicio.png" width="180">
+  <img src="docs/screenshots/cinema.png" width="180">
+  <img src="docs/screenshots/filme.png" width="180">
+  <img src="docs/screenshots/mapa.png" width="180">
+  <img src="docs/screenshots/cidade.png" width="180">
+</p>
+
 ## O que tem
 
 - **Início:** cards com imagem, data, local e preço, do mais próximo no tempo ao mais distante. Dá para ordenar
@@ -21,7 +29,8 @@ sessões de cinema, juntados dos sites de ingresso pelo próprio celular. Funcio
 - **Sem duplicados:** o mesmo show em dois sites vira um card só, com os dois sites para comprar.
 - **Cinema:** os filmes em cartaz na cidade (Ingresso.com) e, em cada um, as sessões por dia e por cinema,
   dublado ou legendado, 3D, preço; tocar no horário abre a compra. Sessões que já começaram não aparecem.
-- **Mapa:** um ponto por local com quantos eventos ele tem; tocando, aparecem os eventos de lá. Abre na cidade, ou
+- **Mapa:** um pin por local; locais muito juntos viram uma bolinha com o total, que aproxima ao tocar. Tocando no
+  pin, aparecem os eventos de lá. Abre na cidade, ou
   na sua casa se a localização estiver liberada. Mapa do OpenStreetMap, sem chave.
 - **Salvos:** toque no marcador de qualquer card para guardar o evento; ele fica lá até o dia do evento.
 - **Ajustes:** tema claro, escuro ou do celular, e a localização liga e desliga quando quiser.
@@ -31,7 +40,8 @@ sessões de cinema, juntados dos sites de ingresso pelo próprio celular. Funcio
 
 Não tem servidor nem conta. Ao abrir, o app mostra na hora o que já tinha guardado e, por trás, lê os sites de
 ingresso, junta os eventos e completa os detalhes. Tudo fica guardado no celular, então das próximas vezes só os
-eventos novos custam alguma coisa. A localização e os eventos salvos nunca saem do aparelho.
+eventos novos custam alguma coisa. Ele relê os sites sozinho uma vez por dia, quando você abre o app; puxando a
+lista para baixo, na hora. A localização e os eventos salvos nunca saem do aparelho.
 
 Sites lidos hoje: Sympla (e Sympla Bileto), Uhuu, Clube do Ingresso, Ingresse, Ticketmaster, Fastix, Ticket360,
 Bilheteria Digital, Ticket for Fun, os jogos de futebol na cidade (Brasileirão A, B e C, Copa do Brasil,
