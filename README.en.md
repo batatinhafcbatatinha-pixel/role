@@ -21,4 +21,7 @@ stays on the phone. Sites read today: Sympla (and Sympla Bileto), Uhuu, Clube do
 
 Build: `cd app && flutter test && flutter build apk --release --split-per-abi` (iOS: `flutter build ipa` on a Mac).
 
+To check the real sites (events per site, requests, errors and rate limits): `LIVE=1 flutter test test/live_probe_test.dart`
+in `app`. It takes about 20 minutes: a first full read makes some 1,300 requests, slowly on purpose.
+
 MIT license.

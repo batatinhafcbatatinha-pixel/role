@@ -42,6 +42,10 @@ flutter build apk --release --split-per-abi   # Android
 flutter build ipa                             # iOS (precisa de um Mac)
 ```
 
+Para conferir os sites de verdade (quantos eventos cada um dá, pedidos, erros e limites de taxa), rode
+`LIVE=1 flutter test test/live_probe_test.dart` dentro de `app`. Leva uns 20 minutos: a primeira leitura completa
+faz cerca de 1.300 pedidos, devagar de propósito.
+
 ## Licença
 
 MIT

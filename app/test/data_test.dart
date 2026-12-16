@@ -7,6 +7,7 @@ import 'package:role/app_state.dart';
 import 'package:role/data/collector.dart';
 import 'package:role/data/event.dart';
 import 'package:role/data/fame.dart';
+import 'package:role/data/geo.dart';
 import 'package:role/data/net.dart';
 import 'package:role/data/store.dart';
 import 'package:role/data/merge.dart';
@@ -16,6 +17,7 @@ import 'dart:convert';
 import 'package:role/data/sources/bilheteria.dart';
 import 'package:role/data/sources/clube.dart';
 import 'package:role/data/sources/fastix.dart';
+import 'package:role/data/sources/source.dart';
 import 'package:role/data/sources/ingresse.dart';
 import 'package:role/data/sources/sympla.dart';
 import 'package:role/data/sources/t4f.dart';
@@ -346,4 +348,122 @@ void main() {
     expect(find('skank'), isEmpty);
     expect(find(''), hasLength(2));
   });
+
+  test('a host that answers 429 is left alone for the time it asks', () async {
+    var calls = 0;
+    final net = Net(MockClient((r) async {
+      calls++;
+      return http.Response('slow down', 429, headers: {'retry-after': '120'});
+    }));
+    await expectLater(net.text('https://event-page.svc.sympla.com.br/a'), throwsException);
+    expect(calls, 1, reason: 'no retries on 429');
+    await expectLater(net.text('https://event-page.svc.sympla.com.br/b'), throwsException);
+    expect(calls, 1, reason: 'the next call fails without asking');
+    expect(net.cooling['event-page.svc.sympla.com.br']!.difference(DateTime.now()).inSeconds, greaterThan(100));
+    // other hosts still answer
+    final ok = Net(MockClient((r) async => r.url.host == 'a.com' ? http.Response('x', 429) : http.Response('fine', 200)));
+    await expectLater(ok.text('https://a.com/'), throwsException);
+    expect(await ok.text('https://b.com/'), 'fine');
+  });
+
+  test('a fame lookup that fails is not remembered', () async {
+    final store = Store.memory();
+    final net = Net(MockClient((r) async => http.Response('', 429)));
+    await expectLater(Fame(net, store).why('Pitty'), throwsException);
+    expect(store.fame, isEmpty);
+  });
+
+  test('a venue search that fails is not remembered', () async {
+    final store = Store.memory();
+    final v = Venue(name: 'Teatro Novo');
+    await Geo(Net(MockClient((r) async => http.Response('', 503))), store).locate(v);
+    expect(v.located, isFalse);
+    expect(store.venues.containsKey('teatro novo'), isFalse);
+    await Geo(Net(MockClient((r) async => http.Response('[{"lat":"-30.1","lon":"-51.2"}]', 200))), store).locate(v);
+    expect(v.lat, -30.1);
+    expect(store.venues['teatro novo'], [-30.1, -51.2]);
+  });
+
+  test('Ticket for Fun: category pages come from the home links', () {
+    const home = '{"section":{"title":"Música","href":"/categorias/[slug]","hrefAs":"/categorias/nBMr7EMxcV7BRnHP"}},'
+        '{"hrefAs":"/categorias/d2Amop6a6hmF-PKk"},{"hrefAs":"/categorias/nBMr7EMxcV7BRnHP"}';
+    expect(t4fCategories(home), ['/categorias/nBMr7EMxcV7BRnHP', '/categorias/d2Amop6a6hmF-PKk']);
+  });
+
+  test('Ingresse: walks the search 20 at a time', () async {
+    final offsets = <String>[];
+    Map hit(int i) => {'_source': {'id': i, 'title': 'Show $i', 'slug': 's$i', 'place': {'city': 'Porto Alegre'}, 'sessions': [{'id': i, 'dateTime': '2099-01-01T20:00:00-03:00'}]}};
+    final net = Net(MockClient((r) async {
+      final o = int.parse(r.url.queryParameters['offset'] ?? '0');
+      offsets.add('$o');
+      final hits = o == 0 ? List.generate(20, hit) : o == 20 ? [hit(20)] : [];
+      return http.Response(jsonEncode({'data': {'hits': hits}}), 200);
+    }));
+    final all = [await for (final b in Ingresse().list(net)) ...b];
+    expect(all, hasLength(21));
+    expect(offsets, ['0', '20']);
+  });
+
+  test('Sympla Bileto: date out of the title, a show unless the title says otherwise', () {
+    Event card(String title) => Sympla.card({'id': 'b-1', 'title': title, 'path': 'https://bileto.sympla.com.br/event/1', 'startsAt': 1805587200})!;
+    expect(card('PITTY - 20/03/27').title, 'PITTY');
+    expect(card('PITTY - 20/03/27').category, 'show');
+    expect(card('BROCASITO EM PORTO ALEGRE - 19/03/2027').title, 'BROCASITO EM PORTO ALEGRE');
+    expect(card('Thiago Ventura: stand-up - 01/02/27').category, 'comedia');
+    expect(Sympla.card({'id': 'd-1', 'title': 'Feira de Natal', 'path': 'https://www.sympla.com.br/e/1', 'startsAt': 1805587200})!.category, 'outros');
+  });
+
+  test('fame: news count only for names of two words or more', () async {
+    final asked = <String>[];
+    final net = Net(MockClient((r) async {
+      asked.add(r.url.host);
+      return switch (r.url.host) {
+        'api.deezer.com' => http.Response('{"data":[]}', 200),
+        'pt.wikipedia.org' => http.Response(jsonEncode({'query': {'pages': {'1': {'title': r.url.queryParameters['gsrsearch'], 'index': 1, 'pageprops': {}, 'description': 'banda brasileira'}}}}), 200),
+        'news.google.com' => http.Response('<item></item>' * 50, 200),
+        _ => http.Response('', 404),
+      };
+    }));
+    expect(await Fame(net, Store.memory()).why('Batida'), isNull);
+    expect(asked, isNot(contains('news.google.com')));
+    expect(await Fame(net, Store.memory()).why('Banda Nova'), '50 notícias em 30 dias');
+  });
+
+  test('a listing that gives everything replaces the kept event, keeping its fame', () async {
+    final store = Store.memory();
+    final old = Event(id: 'x-1', title: 'PITTY - 20/03/27', category: 'outros', start: DateTime.utc(2099), venue: Venue(), detailed: true)
+      ..famous = true
+      ..famousName = 'Pitty'
+      ..fameChecked = true;
+    store.events.add(old);
+    store.settings['fameVersion'] = Fame.version;
+    final fresh = Event(id: 'x-1', title: 'PITTY', category: 'show', start: DateTime.utc(2099), venue: Venue(), detailed: true, sources: [Source('X', 'https://x')]);
+    final c = Collector(store, net: Net(MockClient((_) async => http.Response('', 404))), sources: [_OneShot('x', [fresh])]);
+    await c.refresh(() {});
+    expect(store.events.single.title, 'PITTY');
+    expect(store.events.single.category, 'show');
+    expect(store.events.single.famousName, 'Pitty');
+  });
+
+  test('an end years after the start is a placeholder, not a date', () {
+    final placeholder = Event(id: 'a', title: 'Orquestra', category: 'show', start: DateTime.utc(2024, 9, 22), end: DateTime.fromMillisecondsSinceEpoch(70660592100 * 1000, isUtc: true), venue: Venue());
+    expect(placeholder.isOver, isTrue);
+    final season = Event(id: 'b', title: 'Museu', category: 'outros', start: DateTime.now().subtract(const Duration(days: 20)), end: DateTime.now().add(const Duration(days: 14)), venue: Venue());
+    expect(season.isOver, isFalse);
+  });
+}
+
+
+class _OneShot implements EventSource {
+  _OneShot(this.name, this.events);
+  @override
+  final String name;
+  final List<Event> events;
+  @override
+  Stream<List<Event>> list(Net net) async* {
+    yield events;
+  }
+
+  @override
+  Future<bool> details(Net net, Event e) async => true;
 }
