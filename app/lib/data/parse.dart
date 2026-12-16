@@ -1,23 +1,40 @@
 // What ticket sites write in free text, turned into fields: half price, seniors, "1 kg of food"
 // tickets, accessibility (PCD), the opening act, the category and who performs.
+import 'dart:typed_data';
+
 import 'event.dart';
 import 'place.dart';
 
-const _accents = {
-  'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', //
-  'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i', 'ó': 'o', 'ò': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o', //
-  'ú': 'u', 'ù': 'u', 'û': 'u', 'ü': 'u', 'ç': 'c', 'ñ': 'n',
-};
+/// Lower-case accented letters (U+00E0 à … U+00FC ü) and the plain letter each folds to; 0 keeps it
+/// (å, æ, ð, ÷, ø).
+final _accents = () {
+  const from = 'áàâãäéèêëíìîïóòôõöúùûüçñ';
+  const to = 'aaaaaeeeeiiiiooooouuuucn';
+  final t = List<int>.filled(0xFC - 0xE0 + 1, 0);
+  for (var i = 0; i < from.length; i++) {
+    t[from.codeUnitAt(i) - 0xE0] = to.codeUnitAt(i);
+  }
+  return t;
+}();
 
 /// Lowercase without accents, for matching.
 String fold(String? s) {
   if (s == null) return '';
-  final b = StringBuffer();
-  for (final r in s.toLowerCase().runes) {
-    final c = String.fromCharCode(r);
-    b.write(_accents[c] ?? c);
+  final lower = s.toLowerCase();
+  // runs over every title and description: a text with no accent is returned without a copy
+  var i = 0;
+  while (i < lower.length) {
+    final c = lower.codeUnitAt(i);
+    if (c >= 0xE0 && c <= 0xFC && _accents[c - 0xE0] != 0) break;
+    i++;
   }
-  return b.toString();
+  if (i == lower.length) return lower;
+  final out = Uint16List(lower.length);
+  for (var j = 0; j < out.length; j++) {
+    final c = lower.codeUnitAt(j);
+    out[j] = c >= 0xE0 && c <= 0xFC && _accents[c - 0xE0] != 0 ? _accents[c - 0xE0] : c;
+  }
+  return String.fromCharCodes(out);
 }
 
 const _entities = {'amp': '&', 'lt': '<', 'gt': '>', 'quot': '"', 'apos': "'", 'nbsp': ' '};

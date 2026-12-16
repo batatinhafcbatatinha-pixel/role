@@ -46,6 +46,13 @@ void main() {
     expect(htmlToText('<p>Show &amp; festa</p><p>Abertura&nbsp;20h</p>'), 'Show & festa\nAbertura 20h');
   });
 
+  test('fold: lower case, accents off, other letters kept', () {
+    expect(fold('São JOÃO à Noite: Ação, Pôr-do-sol, Über, Ñandu'), 'sao joao a noite: acao, por-do-sol, uber, nandu');
+    expect(fold('Plain ASCII 123'), 'plain ascii 123');
+    expect(fold('Ærø Åland ß 😀'), 'ærø åland ß 😀');
+    expect(fold(null), '');
+  });
+
   test('brl', () {
     expect(brl('a partir de R\$ 1.234,50'), 1234.5);
     expect(brl('R\$130,00'), 130);

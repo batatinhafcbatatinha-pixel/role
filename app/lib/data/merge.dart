@@ -6,43 +6,59 @@ import 'place.dart';
 
 const _stop = {'de', 'da', 'do', 'das', 'dos', 'e', 'em', 'a', 'o', 'as', 'os', 'com', 'no', 'na', 'show', 'turne', 'tour', 'porto', 'alegre', 'rs', 'ao', 'vivo', 'the', 'ingresso', 'ingressos'};
 
+final _nonWord = RegExp(r'[^a-z0-9 ]+');
+final _digits = RegExp(r'^\d+$');
+
 Set<String> tokens(String title) => fold(title)
-    .replaceAll(RegExp(r'[^a-z0-9 ]+'), ' ')
+    .replaceAll(_nonWord, ' ')
     .split(' ')
-    .where((w) => w.length > 1 && !_stop.contains(w) && !RegExp(r'^\d+$').hasMatch(w))
+    .where((w) => w.length > 1 && !_stop.contains(w) && !_digits.hasMatch(w))
     .toSet();
 
 /// Day of the event in the city's time.
 String localDay(DateTime d) => d.toUtc().add(Duration(hours: place.offset)).toIso8601String().substring(0, 10);
 
-bool sameEvent(Event a, Event b) {
-  if (localDay(a.start) != localDay(b.start)) return false;
-  if (a.performers.isNotEmpty && b.performers.isNotEmpty) {
-    final pa = fold(a.performers.first);
-    if (pa.length > 3 && pa == fold(b.performers.first)) return true;
+/// What [sameEvent] compares, worked out once per event instead of once per pair.
+class _Key {
+  _Key(Event e)
+      : day = localDay(e.start),
+        performer = e.performers.isEmpty ? null : fold(e.performers.first),
+        words = tokens(e.title);
+  final String day;
+  final String? performer;
+  final Set<String> words;
+
+  bool same(_Key b) {
+    if (day != b.day) return false;
+    final pa = performer;
+    if (pa != null && b.performer != null && pa.length > 3 && pa == b.performer) return true;
+    if (words.isEmpty || b.words.isEmpty) return false;
+    final common = words.where(b.words.contains).length;
+    return common / (words.length < b.words.length ? words.length : b.words.length) >= 0.6;
   }
-  final ta = tokens(a.title);
-  final tb = tokens(b.title);
-  if (ta.isEmpty || tb.isEmpty) return false;
-  final common = ta.where(tb.contains).length;
-  return common / (ta.length < tb.length ? ta.length : tb.length) >= 0.6;
 }
+
+bool sameEvent(Event a, Event b) => _Key(a).same(_Key(b));
 
 double _richness(Event e) => e.tickets.length * 10 + (e.venue.located ? 5 : 0) + (e.description.length.clamp(0, 3000)) / 300;
 
 /// Merges duplicates, keeping the richest copy and every site that sells it.
 /// Only events compared on the same day; the given events are left untouched (a merged card is a copy).
 List<Event> dedupe(List<Event> events) {
-  final sorted = [...events]..sort((a, b) => _richness(b).compareTo(_richness(a)));
+  final rich = {for (final e in events) e: _richness(e)};
+  final sorted = [...events]..sort((a, b) => rich[b]!.compareTo(rich[a]!));
   final out = <Event>[];
+  final keys = <_Key>[];
   final byDay = <String, List<int>>{};
   final copied = <int>{};
   for (final e in sorted) {
-    final day = byDay.putIfAbsent(localDay(e.start), () => []);
-    final at = day.where((i) => sameEvent(out[i], e)).firstOrNull;
+    final key = _Key(e);
+    final day = byDay.putIfAbsent(key.day, () => []);
+    final at = day.where((i) => keys[i].same(key)).firstOrNull;
     if (at == null) {
       day.add(out.length);
       out.add(e);
+      keys.add(key);
       continue;
     }
     if (copied.add(at)) out[at] = Event.fromJson(out[at].toJson());
@@ -55,6 +71,7 @@ List<Event> dedupe(List<Event> events) {
       twin
         ..start = e.start
         ..timeKnown = true;
+      keys[at] = _Key(twin); // its day may have moved
     }
     if (twin.description.isEmpty && e.description.isNotEmpty) twin.description = e.description;
     if (!twin.venue.located && e.venue.located) twin.venue = Venue.fromJson(e.venue.toJson());
