@@ -151,10 +151,14 @@ class Event {
         sectors = sectors ?? [];
 
   /// When it is over: its end, or 5 hours after it starts. An end years after the start is a site's
-  /// "never ends" placeholder (Sympla writes the year 4209), not a date: the start counts then.
+  /// "never ends" placeholder (Sympla writes the year 4209), not a date, and so is a show, party or
+  /// comedy night that "lasts" more than 3 days (organizers put the end of sales there: a party on
+  /// 30/10 "until 31/12"): the start counts then. Exhibitions and seasons keep their long ends.
   DateTime get endsAt {
     final e = end;
-    return e != null && e.difference(start).inDays < 730 ? e : start.add(const Duration(hours: 5));
+    final days = e?.difference(start).inDays ?? 0;
+    final bogus = days >= 730 || (days > 3 && const {'show', 'festa', 'comedia'}.contains(category));
+    return e != null && !bogus ? e : start.add(const Duration(hours: 5));
   }
   bool get isOver => endsAt.isBefore(DateTime.now());
 

@@ -450,6 +450,10 @@ void main() {
     expect(placeholder.isOver, isTrue);
     final season = Event(id: 'b', title: 'Museu', category: 'outros', start: DateTime.now().subtract(const Duration(days: 20)), end: DateTime.now().add(const Duration(days: 14)), venue: Venue());
     expect(season.isOver, isFalse);
+    final party = Event(id: 'c', title: 'Festa', category: 'show', start: DateTime.now().subtract(const Duration(days: 46)), end: DateTime.now().add(const Duration(days: 15)), venue: Venue());
+    expect(party.isOver, isTrue, reason: 'a show does not last two months');
+    final fest = Event(id: 'd', title: 'Festival', category: 'show', start: DateTime.now().subtract(const Duration(days: 1)), end: DateTime.now().add(const Duration(days: 2)), venue: Venue());
+    expect(fest.isOver, isFalse);
   });
 
   test('something running for months is not shown', () {
