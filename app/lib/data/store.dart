@@ -2,6 +2,7 @@
 // the events the person saved, and the settings. No account, nothing leaves the phone.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:path_provider/path_provider.dart';
 
@@ -24,7 +25,12 @@ class Store {
 
   static Future<Store> open() async {
     final dir = await getApplicationSupportDirectory();
-    final s = Store._(File('${dir.path}/role.json'));
+    return openFile(File('${dir.path}/role.json'));
+  }
+
+  /// The store kept in [file] (tests use a temporary one).
+  static Future<Store> openFile(File file) async {
+    final s = Store._(file);
     await s._load();
     return s;
   }
@@ -60,17 +66,9 @@ class Store {
     _saving = () async {
       do {
         _again = false;
-        final body = jsonEncode({
-          'events': [for (final e in events) e.toJson()],
-          'fame': fame,
-          'venues': venues,
-          'saved': saved,
-          'settings': settings,
-          'updatedAt': updatedAt?.toIso8601String(),
-        });
-        final tmp = File('${f.path}.tmp');
-        await tmp.writeAsString(body, flush: true);
-        await tmp.rename(f.path);
+        // a copy of the data goes to another isolate, which encodes and writes it: encoding a
+        // few MB of events on the UI isolate held the screen still for tens of milliseconds or more
+        await _write(f.path, events, fame, venues, saved, settings, updatedAt);
       } while (_again);
     }();
     try {
@@ -80,3 +78,21 @@ class Store {
     }
   }
 }
+
+/// Encodes and writes the store in a background isolate. A plain function, so the closure sent there
+/// carries only the data (not the [Store] or anything else around it).
+Future<void> _write(String path, List<Event> events, Map<String, Map<String, Object?>> fame, Map<String, List<dynamic>?> venues,
+        List<Map<String, Object?>> saved, Map<String, Object?> settings, DateTime? updatedAt) =>
+    Isolate.run(() async {
+      final body = jsonEncode({
+        'events': [for (final e in events) e.toJson()],
+        'fame': fame,
+        'venues': venues,
+        'saved': saved,
+        'settings': settings,
+        'updatedAt': updatedAt?.toIso8601String(),
+      });
+      final tmp = File('$path.tmp');
+      await tmp.writeAsString(body, flush: true);
+      await tmp.rename(path);
+    });

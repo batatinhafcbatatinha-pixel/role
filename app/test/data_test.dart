@@ -168,6 +168,35 @@ void main() {
     expect(back.toJson(), e.toJson());
   });
 
+  test('the store file is written (in the background isolate) and read back', () async {
+    final dir = await Directory.systemTemp.createTemp('role_store');
+    try {
+      final file = File('${dir.path}/role.json');
+      final s = await Store.openFile(file);
+      final e = ev('Skank', '2027-01-01T23:00:00Z', tickets: [const Ticket('Pista - Meia', 50)], sources: [const Source('Sympla', 'u')]);
+      enrich(e);
+      s
+        ..events.add(e)
+        ..fame['skank'] = {'why': 'banda'}
+        ..venues['opiniao'] = [-30.0, -51.2]
+        ..saved.add({'id': e.id, 'event': e.toJson()})
+        ..settings['theme'] = 'dark'
+        ..updatedAt = DateTime.utc(2027, 1, 1, 12);
+      // calls during a write fold into one more write
+      await Future.wait([s.save(), s.save(), s.save()]);
+      final back = await Store.openFile(file);
+      expect(back.events.single.toJson(), e.toJson());
+      expect(back.fame, s.fame);
+      expect(back.venues, s.venues);
+      expect(back.saved.single['id'], e.id);
+      expect(back.settings['theme'], 'dark');
+      expect(back.updatedAt, s.updatedAt);
+      expect(File('${file.path}.tmp').existsSync(), isFalse);
+    } finally {
+      await dir.delete(recursive: true);
+    }
+  });
+
   test('events that are over leave', () {
     final past = ev('Velho', DateTime.now().subtract(const Duration(hours: 6)).toUtc().toIso8601String());
     final now = ev('Agora', DateTime.now().subtract(const Duration(hours: 1)).toUtc().toIso8601String());
