@@ -5,13 +5,18 @@
 Todos os eventos da sua cidade num app só, sem conta. Shows, stand-up, teatro, circo, festas, futebol e as
 sessões de cinema, juntados dos sites de ingresso pelo próprio celular. Funciona em qualquer cidade do Brasil.
 
-<p>
-  <img src="docs/screenshots/inicio.png" width="180">
-  <img src="docs/screenshots/cinema.png" width="180">
-  <img src="docs/screenshots/filme.png" width="180">
-  <img src="docs/screenshots/mapa.png" width="180">
-  <img src="docs/screenshots/cidade.png" width="180">
-</p>
+<table align="center">
+  <tr>
+    <td align="center" valign="top"><img src="docs/screenshots/inicio.png" width="230"><br><sub><b>Início</b></sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/cinema.png" width="230"><br><sub><b>Cinema</b></sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/filme.png" width="230"><br><sub><b>Sessões do filme</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="docs/screenshots/mapa.png" width="230"><br><sub><b>Mapa</b></sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/salvos.png" width="230"><br><sub><b>Salvos</b></sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/cidade.png" width="230"><br><sub><b>Qualquer cidade</b></sub></td>
+  </tr>
+</table>
 
 ## O que tem
 

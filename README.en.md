@@ -5,13 +5,18 @@
 Every event in your city in one app, with no account. Concerts, stand-up, theatre, circus, parties, football and
 cinema sessions, gathered from the ticket sites by the phone itself. Works in any city in Brazil.
 
-<p>
-  <img src="docs/screenshots/inicio.png" width="180">
-  <img src="docs/screenshots/cinema.png" width="180">
-  <img src="docs/screenshots/filme.png" width="180">
-  <img src="docs/screenshots/mapa.png" width="180">
-  <img src="docs/screenshots/cidade.png" width="180">
-</p>
+<table align="center">
+  <tr>
+    <td align="center" valign="top"><img src="docs/screenshots/inicio.png" width="230"><br><sub><b>Home</b></sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/cinema.png" width="230"><br><sub><b>Cinema</b></sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/filme.png" width="230"><br><sub><b>A film's sessions</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="docs/screenshots/mapa.png" width="230"><br><sub><b>Map</b></sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/salvos.png" width="230"><br><sub><b>Saved</b></sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/cidade.png" width="230"><br><sub><b>Any city</b></sub></td>
+  </tr>
+</table>
 
 - **Home:** cards with image, date, venue and price, soonest first; sort by price or by distance (with location on).
 - **Filters:** famous only, accessibility (PCD), seniors, half price, food-donation tickets, and by kind.
