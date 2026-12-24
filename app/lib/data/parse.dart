@@ -139,14 +139,24 @@ double _round(double v) => (v * 100).round() / 100;
   return (meia: meia, idoso: idoso, solidario: solidario, pcd: pcd);
 }
 
-/// Sectors: one row per sector with full and half price when both exist.
+/// What a ticket name says after its sector that changes who pays it or when: an age, an hour, a price.
+final _condition = RegExp(r'r\$|\d+ anos\b|crianca|\bate\b|\bapos\b|valido');
+
+/// Sectors: one row per sector with full and half price when both exist. Tickets of one sector with
+/// different prices are batches (the cheapest counts), unless their names say who or when each is
+/// for: "Ceia (crianças de 0 a 7 anos)", free, is not the price of "Ceia (acima de 13 anos)".
 List<Sector> sectors(List<Ticket> tickets) {
   final rows = <String, Sector>{};
+  final split = {
+    for (final t in tickets)
+      if (sectorName(t.name) != t.name.trim() && _condition.hasMatch(fold(t.name))) sectorName(t.name),
+  };
   for (final t in tickets) {
     if (t.price == null) continue;
     final kind = ticketKind(t.name);
     if (kind == 'outro') continue;
-    final name = sectorName(t.name);
+    final sector = sectorName(t.name);
+    final name = kind == 'inteira' && split.contains(sector) ? t.name.trim() : sector;
     final row = rows.putIfAbsent(name, () => Sector(name));
     if (kind == 'inteira') {
       row.inteira = row.inteira == null ? t.price : (t.price! < row.inteira! ? t.price : row.inteira);
@@ -166,7 +176,7 @@ final _categoryWords = <(String, RegExp)>[
   ('comedia', RegExp(r'stand[- ]?up|comedia|humor|humorista|comediante|risada|improviso')),
   ('circo', RegExp(r'circo|circus|circense|cirque|palhaco')),
   ('infantil', RegExp(r'infantil|kids|crianca|turma da|patrulha canina|galinha pintadinha|mundo bita')),
-  ('teatro', RegExp(r'teatro|espetaculo|musical|peca|ballet|bale|danca|opera')),
+  ('teatro', RegExp(r'teatro|espetaculo|musical|\bpecas?\b|ballet|\bbale\b|danca|\bopera')),
   ('festa', RegExp(r'festa|reveillon|balada|\bdj\b|rave|baile|carnaval|bloco')),
   ('show', RegExp(r'show|turne|tour|ao vivo|acustico|orquestra|sinfonica|banda|cantor|cantora|festival|concerto|tributo|cover')),
 ];

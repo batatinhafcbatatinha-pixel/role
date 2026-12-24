@@ -172,6 +172,7 @@ class Collector {
                     // kept from before: its title gets what cleaning there is now
                     if (old.category != 'futebol') old.title = cleanTitle(old.title);
                     old
+                      ..sectors = sectors(old.tickets)
                       ..soldOut = e.soldOut
                       ..image ??= e.image;
                   }
