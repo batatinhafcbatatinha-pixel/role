@@ -577,6 +577,117 @@ void main() {
     expect(await Fame(net, Store.memory()).why('Banda Nova'), '50 notícias em 30 dias');
   });
 
+  // fans, Deezer genre, Wikipedia categories and readers: as measured on 24/12/2026
+  Net fameSites(Map<String, (int, int, List<String>, int)> known, [List<String>? asked]) => Net(MockClient((r) async {
+        asked?.add(r.url.host);
+        final q = r.url.queryParameters['q'] ?? r.url.queryParameters['gsrsearch'];
+        final i = known.keys.toList().indexWhere((n) => n.toLowerCase() == q?.toLowerCase());
+        http.Response json(Object o) => http.Response.bytes(utf8.encode(jsonEncode(o)), 200);
+        if (r.url.path.startsWith('/artist/')) return json({'data': [{'genre_id': known.values.elementAt(int.parse(r.url.pathSegments[1])).$2}]});
+        if (r.url.host == 'api.deezer.com') return json({'data': [if (i >= 0) {'id': i, 'name': known.keys.elementAt(i), 'nb_fan': known.values.elementAt(i).$1}]});
+        if (r.url.host == 'pt.wikipedia.org') {
+          if (i < 0 || known.values.elementAt(i).$3.isEmpty) return json({});
+          final a = known.values.elementAt(i);
+          return json({'query': {'pages': {'1': {'title': known.keys.elementAt(i), 'index': 1, 'categories': [for (final c in a.$3) {'title': 'Categoria:$c'}], 'pageviews': {'d': a.$4}}}}});
+        }
+        return http.Response('', 404);
+      }));
+
+  test('fame: each act against its genre, and from the state with less', () async {
+    addTearDown(() => place = portoAlegre);
+    final net = fameSites({
+      'Angra': (273616, 464, ['Bandas de power metal do Brasil'], 173),
+      'Pop Mediano': (120000, 132, [], 0),
+      'Metal Mediano': (120000, 464, [], 0),
+      'Os Serranos': (70412, 466, ['Bandas de música regionalista gaúcha'], 18),
+      'TNT': (12151, 152, ['Bandas de Porto Alegre'], 27),
+      'Dazaranha': (30530, 78, ['Bandas de Santa Catarina'], 9),
+      'Banda Paulistana': (12151, 152, ['Bandas do estado de São Paulo'], 27),
+    });
+    Future<bool> famous(String n) async => await Fame(net, Store.memory()).why(n) != null;
+    expect(await famous('ANGRA'), true);
+    expect(await famous('Pop Mediano'), false);
+    expect(await famous('Metal Mediano'), true);
+    expect(await famous('Os Serranos'), true);
+    expect(await famous('TNT'), true);
+    expect(await famous('Dazaranha'), false);
+    place = const City('Florianópolis', 'SC', -27.6, -48.5);
+    expect(await famous('Dazaranha'), true);
+    expect(await famous('TNT'), false);
+    place = const City('São Paulo', 'SP', -23.5, -46.6);
+    expect(await famous('Banda Paulistana'), false, reason: 'a bigger scene asks for more');
+  });
+
+  test('fame: comedy against comedy, and a play is not the singer of that name', () async {
+    final net = fameSites({
+      'Afonso Padilha': (3894, 0, [], 0),
+      'Thiago Ventura': (900, 0, ['Humoristas de stand-up do Brasil'], 11),
+      'Aurora': (571973, 132, ['Cantoras da Noruega'], 300),
+    });
+    final fame = Fame(net, Store.memory());
+    expect(await fame.why('Afonso Padilha', category: 'comedia'), isNotNull);
+    expect(await fame.why('Afonso Padilha'), isNull, reason: 'as music, few fans');
+    expect(await fame.why('Thiago Ventura', category: 'comedia'), isNotNull);
+    expect(await fame.why('Aurora', category: 'teatro'), isNull);
+    expect(await fame.why('Aurora'), isNotNull);
+  });
+
+  test('fame: what was found is kept, and judged again in another city', () async {
+    addTearDown(() => place = portoAlegre);
+    final asked = <String>[];
+    final store = Store.memory();
+    final fame = Fame(fameSites({'TNT': (12151, 152, ['Bandas de Porto Alegre'], 27)}, asked), store);
+    expect(await fame.why('TNT'), isNotNull);
+    final n = asked.length;
+    expect(await fame.why('TNT'), isNotNull);
+    expect(asked, hasLength(n));
+    place = const City('Belém', 'PA', -1.45, -48.5);
+    expect(await fame.why('TNT'), isNull);
+  });
+
+  test('fame: with no article, the news say who is from here', () async {
+    final net = Net(MockClient((r) async {
+      final q = r.url.queryParameters['q'] ?? '';
+      if (r.url.host == 'news.google.com') {
+        final here = q.contains('Rio Grande do Sul');
+        return http.Response('<item>' * (q.contains('Vera Loca') ? (here ? 11 : 15) : (here ? 11 : 77)), 200);
+      }
+      if (r.url.path == '/search/artist') return http.Response(jsonEncode({'data': [{'id': 1, 'name': q, 'nb_fan': 9719}, {'id': 2, 'name': '$q G3', 'nb_fan': 500000}]}), 200);
+      return http.Response('{}', 200);
+    }));
+    final fame = Fame(net, Store.memory());
+    expect(await fame.why('Vera Loca'), isNotNull);
+    expect(await fame.why('Banda Vizinha'), isNull);
+    expect(await fame.why('Oficina', category: 'outros'), isNull);
+    final comedy = Fame(Net(MockClient((r) async => http.Response(r.url.host == 'news.google.com' && !r.url.query.contains('Porto') ? '<item>' * 50 : '{}', 200))), Store.memory());
+    expect(await comedy.why('Guri de Uruguaiana', category: 'comedia'), isNotNull);
+    expect(await comedy.why('Aos Trancos e Barrancos', category: 'comedia'), isNull);
+  });
+
+  test('fame: a first name alone is the big act only in a show', () async {
+    final net = Net(MockClient((r) async => http.Response(r.url.path == '/search/artist' ? '{"data":[{"id":1,"name":"Tarja Turunen","nb_fan":177198}]}' : '{}', 200)));
+    final fame = Fame(net, Store.memory());
+    expect(await fame.quick('TARJA'), isNotNull);
+    expect(await fame.quick('TARJA', category: 'outros'), isNull);
+  });
+
+  test('fame: from here', () {
+    const pa = City('Belém', 'PA', 0, 0), ms = City('Campo Grande', 'MS', 0, 0), mt = City('Cuiabá', 'MT', 0, 0);
+    expect(fromHere('bandas do para', pa), true);
+    expect(fromHere('musicas para criancas', pa), false);
+    expect(fromHere('cantores de mato grosso do sul', mt), false);
+    expect(fromHere('cantores de mato grosso do sul', ms), true);
+    expect(fromHere('bandas de musica regionalista gaucha', portoAlegre), true);
+  });
+
+  test('other acts of the bill', () {
+    expect(alsoBilled('SUMMER REGGAE | THE WAILERS + PATO BANTON'), ['THE WAILERS', 'PATO BANTON']);
+    expect(alsoBilled('COMO NOSSOS PAIS | Rê Adegas interpreta ELIS REGINA'), isEmpty);
+    expect(alsoBilled('PITTY'), isEmpty);
+    expect(alsoBilled('A DOCE BÁRBARA | MARIA BETHÂNIA E TRIO | ANTÔNIO CARLOS FALCÃO'), isEmpty);
+    expect(alsoBilled('Os BEATNIKS Tocando: The Beatles e Paul McCartney.'), isEmpty);
+  });
+
   test('a listing that gives everything replaces the kept event, keeping its fame', () async {
     final store = Store.memory();
     final old = Event(id: 'x-1', title: 'PITTY - 20/03/27', category: 'outros', start: DateTime.utc(2099), venue: Venue(), detailed: true)

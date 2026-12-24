@@ -46,6 +46,7 @@ class Net {
 
   Duration _gap(String host) => switch (host) {
         _ when RegExp(r'wiki(pedia|media|data)\.org$|openstreetmap\.org$').hasMatch(host) => const Duration(milliseconds: 1100),
+        'api.deezer.com' => const Duration(milliseconds: 130), // it takes 50 calls in 5 seconds
         'event-page.svc.sympla.com.br' => const Duration(milliseconds: 1200),
         _ => const Duration(milliseconds: 350),
       };

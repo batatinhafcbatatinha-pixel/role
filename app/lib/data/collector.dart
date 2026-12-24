@@ -2,7 +2,7 @@
 // 1. every site's listing (fast: the cards), merged as each page arrives;
 // 2. the details of events not seen before (sectors, venue, description);
 // 3. coordinates of venues known only by name;
-// 4. who is really famous.
+// 4. who is really famous, from the listing on (other hosts), so the filter works within a minute.
 // Everything is kept, so the next time only new events cost anything.
 import 'dart:async';
 
@@ -193,6 +193,9 @@ class Collector {
       touch();
       unawaited(store.save());
 
+      // 4 runs along with the rest: what each event is ("outros") may only be known by its details
+      final fameSoon = _fame(touch, (e) => e.category != 'outros');
+
       // 2. details of new events, soonest first (a site that asks to wait leaves the rest for next time)
       final pending = ([for (final e in store.events) if (!e.detailed && !e.isOver) e]..sort((a, b) => a.start.compareTo(b.start))).take(detailsPerRefresh);
       final drop = <Event>{};
@@ -210,10 +213,13 @@ class Collector {
         touch();
       });
       store.events.removeWhere(drop.contains);
-      if (_cancelled) return;
+      if (_cancelled) {
+        await fameSoon;
+        return;
+      }
       unawaited(store.save());
 
-      // 3 and 4 at once (different hosts): venues by name, and who is famous
+      // 3, and the rest of 4
       await Future.wait([
         () async {
           for (final e in [...store.events]) {
@@ -222,19 +228,7 @@ class Collector {
           }
           touch();
         }(),
-        forEachLimit([for (final e in store.events) if (!e.fameChecked && !_noFameLookup.contains(e.category)) e], 3, (e) async {
-          if (_cancelled) return;
-          for (final p in e.performers.take(2)) {
-            if (await fame.why(p) != null) {
-              e
-                ..famous = true
-                ..famousName = p;
-              break;
-            }
-          }
-          e.fameChecked = true;
-          touch();
-        }),
+        fameSoon.then((_) => _fame(touch, (_) => true)),
       ]);
       await store.save();
     } finally {
@@ -242,6 +236,45 @@ class Collector {
       running = false;
       done.complete();
       if (!_cancelled) changed();
+    }
+  }
+
+  /// Who is famous among the events not looked up yet: first by fans, a quick call each, then the
+  /// doubts. When a site asks to wait, waits (up to two minutes, three times) instead of leaving the
+  /// rest without an answer until the next day.
+  Future<void> _fame(void Function() touch, bool Function(Event) which) async {
+    List<Event> left() => [for (final e in store.events) if (!e.fameChecked && !e.isOver && !_noFameLookup.contains(e.category) && which(e)) e]
+      ..sort((a, b) => a.start.compareTo(b.start));
+    void mark(Event e, String name) {
+      e
+        ..famous = true
+        ..famousName = name
+        ..fameChecked = true;
+      touch();
+    }
+
+    await forEachLimit(left(), 4, (e) async {
+      if (_cancelled) return;
+      for (final p in [...e.performers.take(2), ...alsoBilled(e.title)]) {
+        if (await fame.quick(p, category: e.category) != null) return mark(e, p);
+      }
+    });
+    for (var round = 0; round < 3 && !_cancelled; round++) {
+      final rest = left();
+      bool promising(Event e) => e.performers.take(2).any((p) => fame.promising(p, e.category));
+      await forEachLimit([...rest.where(promising), ...rest.where((e) => !promising(e))], 3, (e) async {
+        if (_cancelled) return;
+        for (final p in e.performers.take(2)) {
+          if (await fame.why(p, category: e.category) != null) return mark(e, p);
+        }
+        e.fameChecked = true;
+      });
+      final now = DateTime.now();
+      final waits = [for (final t in net.cooling.values) if (t.isAfter(now)) t.difference(now)]..sort();
+      if (left().isEmpty || waits.isEmpty || waits.first > const Duration(minutes: 2)) return;
+      for (final until = now.add(waits.first); !_cancelled && DateTime.now().isBefore(until);) {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
     }
   }
 

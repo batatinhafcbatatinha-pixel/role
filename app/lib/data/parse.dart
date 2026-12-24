@@ -228,6 +228,19 @@ List<String> performers(String title) {
   return out.take(4).toList();
 }
 
+/// Other acts of the bill, named after the title's first part ("SUMMER REGGAE | THE WAILERS + PATO
+/// BANTON"). None in a tribute, which names who it is about.
+List<String> alsoBilled(String title) {
+  if (RegExp(r'tribut|cover|especial|interpret|tocando|\bcanta|homenag|celebra|sinf[oô]n|symphon|\bby\b', caseSensitive: false).hasMatch(title)) return [];
+  // only a part that lists names with a "+": others say what the show is about
+  final rest = title.split(RegExp(r'\s+[-–—|:•]\s+|\s*[|:•]\s*')).skip(1).where((p) => p.contains('+'));
+  return [
+    for (final part in rest)
+      for (final p in part.split(RegExp(r'\s*[+&/]\s*|\s+e\s+', caseSensitive: false)))
+        if (p.trim().contains(' ') && p.trim().length >= 6 && !RegExp(r'\d').hasMatch(p)) p.trim(),
+  ].take(3).toList();
+}
+
 const _loose = {'a': '[aáàâã]', 'e': '[eéê]', 'i': '[ií]', 'o': '[oóôõ]', 'u': '[uúü]', 'c': '[cç]'};
 
 /// The city's name as a pattern that takes it with or without accents, in any case.

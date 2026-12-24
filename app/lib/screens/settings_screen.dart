@@ -76,7 +76,7 @@ class SettingsScreen extends StatelessWidget {
         ),
         const _About(
           title: 'Quem entra em "Só famosos"',
-          text: 'Artistas com muitos fãs no Deezer ou com página na Wikipédia e muita procura. Jogos dos grandes clubes sempre entram.',
+          text: 'Cada artista é comparado com os do mesmo gênero: rock com rock, humor com humor. Quem é do seu estado entra com menos. Vale o número de fãs no Deezer e a procura na Wikipédia. Jogos dos grandes clubes sempre entram.',
         ),
       ]),
     );

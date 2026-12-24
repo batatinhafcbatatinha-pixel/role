@@ -26,9 +26,9 @@ sessões de cinema, juntados dos sites de ingresso pelo próprio celular. Funcio
   comédia, teatro, futebol, circo, infantil, festas.
 - **Cidade:** qualquer um dos 5.570 municípios; toque no nome da cidade no topo (ou em Ajustes) para buscar outra
   ou pegar a mais perto de você.
-- **Só famosos:** entra quem tem muitos fãs no Deezer, ou artigo na Wikipédia sobre a pessoa, banda ou clube com
-  muitas notícias recentes, muitos leitores ou muitos seguidores nas redes. Jogos dos grandes clubes e das séries
-  nacionais sempre contam.
+- **Só famosos:** cada artista é comparado com os do seu gênero (rock com rock, pagode com pagode, humor com humor),
+  pelos fãs no Deezer e pela procura na Wikipédia, e quem é do estado da cidade escolhida entra com bem menos.
+  Jogos dos grandes clubes e das séries nacionais sempre contam.
 - **Detalhe:** descrição, preço por setor (inteira e meia), idoso, solidário, PCD, show de abertura, mapa e o
   botão de comprar, que abre o site de venda. Se mais de um site vende, você escolhe qual.
 - **Sem duplicados:** o mesmo show em dois sites vira um card só, com os dois sites para comprar.

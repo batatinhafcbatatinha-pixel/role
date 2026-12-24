@@ -22,8 +22,9 @@ cinema sessions, gathered from the ticket sites by the phone itself. Works in an
 - **Filters:** famous only, accessibility (PCD), seniors, half price, food-donation tickets, and by kind.
 - **City:** any of Brazil's 5,570 municipalities; tap the city's name at the top (or in Settings) to search for
   another or take the nearest one.
-- **Famous only:** many Deezer fans, or a Wikipedia article about the person, band or club with lots of recent
-  news, readers or followers. Big clubs' and national leagues' matches always count.
+- **Famous only:** each act is measured against its own genre (metal with metal, comedy with comedy), by Deezer fans
+  and Wikipedia readers, and one from the chosen city's state needs far less. Big clubs' and national leagues'
+  matches always count.
 - **Details:** description, price per sector (full and half), seniors, food donation, accessibility, opening act,
   map, and a buy button that opens the selling site (you pick one when several sell it).
 - **No duplicates:** the same show on two sites is one card with both sites.
