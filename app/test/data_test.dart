@@ -33,6 +33,7 @@ import 'package:role/data/sources/ticket360.dart';
 import 'package:role/data/sources/ticketmaster.dart';
 import 'package:role/data/sources/uhuu.dart';
 import 'package:role/data/turbo.dart';
+import 'package:role/data/update.dart';
 
 Event ev(String title, String start, {List<Source>? sources, List<Ticket>? tickets, Venue? venue}) => Event(
       id: title,
@@ -46,6 +47,38 @@ Event ev(String title, String start, {List<Source>? sources, List<Ticket>? ticke
     );
 
 void main() {
+  test('update: which version is newer', () {
+    expect(newerVersion('1.1.0', '1.0.0'), true);
+    expect(newerVersion('1.10.0', '1.9.2'), true);
+    expect(newerVersion('1.1.0', '1.1.0'), false);
+    expect(newerVersion('1.1', '1.1.0+7'), false);
+    expect(newerVersion('1.0.9', '1.1.0'), false);
+  });
+
+  test('update: the latest release, and its APK in a file', () async {
+    var cut = false;
+    final up = Updates(MockClient.streaming((r, _) async {
+      if (r.url.path.endsWith('/latest')) {
+        expect(r.followRedirects, false);
+        return http.StreamedResponse(const Stream.empty(), 302, headers: {'location': '$releasesUrl/tag/v1.2.0'});
+      }
+      expect(r.url.toString(), '$releasesUrl/download/v1.2.0/role-1.2.0.apk');
+      return http.StreamedResponse(Stream.fromIterable([[1, 2], if (!cut) [3, 4]]), 200, contentLength: 4);
+    }));
+    expect(await up.latest(), '1.2.0');
+    final dir = await Directory.systemTemp.createTemp('role');
+    final seen = <double>[];
+    final f = await up.download('1.2.0', dir, seen.add);
+    expect(await f.readAsBytes(), [1, 2, 3, 4]);
+    expect(seen, [0.5, 1]);
+    cut = true;
+    await expectLater(up.download('1.2.0', dir, (_) {}), throwsException);
+    await dir.delete(recursive: true);
+    // no release yet: GitHub sends "latest" to the list
+    final none = Updates(MockClient((_) async => http.Response('', 302, headers: {'location': releasesUrl})));
+    await expectLater(none.latest(), throwsException);
+  });
+
   test('html to text', () {
     expect(htmlToText('<p>Show &amp; festa</p><p>Abertura&nbsp;20h</p>'), 'Show & festa\nAbertura 20h');
   });

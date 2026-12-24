@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import '../app_state.dart';
 import '../data/collector.dart';
 import '../theme.dart';
+import '../widgets/update_tile.dart';
 import 'city_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -66,6 +67,8 @@ class SettingsScreen extends StatelessWidget {
           onTap: st.refresh,
         ),
         _Sites(failures: st.failures, log: st.requests),
+        const _Header('Aplicativo'),
+        const UpdateTile(),
         const _Header('Sobre'),
         const _About(
           title: 'De onde vêm os eventos',

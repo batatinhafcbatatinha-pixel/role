@@ -33,7 +33,7 @@ cinema sessions, gathered from the ticket sites by the phone itself. Works in an
   see its events. It opens on the city, or at your place with location on.
   OpenStreetMap tiles, no key.
 - **Saved:** tap the bookmark on any card to keep the event, until its day.
-- **Settings:** light, dark or system theme; location on or off.
+- **Settings:** light, dark or system theme; location on or off; on Android, the app updates itself from here.
 
 There is no server: on opening, the app shows what it kept and, once a day, reads the ticket sites again in the background (pull the list down to do it now). Everything
 stays on the phone. Sites read today: Sympla (and Sympla Bileto), Uhuu, Clube do Ingresso, Ingresse, Ticketmaster,

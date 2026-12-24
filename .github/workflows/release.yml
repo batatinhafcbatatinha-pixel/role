@@ -5,8 +5,11 @@
 # Started by hand (Actions > Release > Run workflow) it only builds: the files stay in the run.
 name: Release
 
+# Each push to main that touches the app also tests and builds the Android one, without publishing.
 on:
   push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/release.yml"]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -38,17 +41,21 @@ jobs:
           flutter --version
           flutter pub get --enforce-lockfile
           flutter test --no-pub
-      # Android only installs an update signed with the same key. Without the secret (the keystore in
-      # base64, password "android") each release gets a new key, and the old app has to be removed first.
+      # Android only installs an update signed with the same key, and the app updates itself from these
+      # releases: a release needs the secret (the keystore in base64, password "android").
       - name: Signing key
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
         run: |
+          v=$(sed -n 's/^version: \(.*\)+.*/\1/p' app/pubspec.yaml)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME, but the app says it is $v (app/pubspec.yaml)"; exit 1
+          fi
           if [ -n "$KEYSTORE" ]; then
             mkdir -p ~/.android
             printf %s "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
-          else
-            echo "::warning::No ANDROID_KEYSTORE secret: this APK does not install over an earlier version"
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "::error::No ANDROID_KEYSTORE secret: this APK would not install over the earlier versions"; exit 1
           fi
       - name: Build
         working-directory: app
@@ -57,7 +64,8 @@ jobs:
           mv build/app/outputs/flutter-apk/app-release.apk ../role-android.apk
       - name: Check the signature
         run: |
-          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs role-android.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs role-android.apk | tee certs.txt
+          [ "$GITHUB_REF_TYPE" != tag ] || grep -q a976be7c9a1119ce50458d7e1978cdf983938ac2c19be0306cc3ef7f49cd6e48 certs.txt
           ls -l role-android.apk
       - uses: actions/upload-artifact@v7
         with:
@@ -77,6 +85,7 @@ jobs:
           gh release upload "$TAG" "role-${TAG#v}.apk" --clobber
 
   ios:
+    if: github.ref != 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 60
     steps:

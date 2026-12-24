@@ -38,7 +38,8 @@ sessões de cinema, juntados dos sites de ingresso pelo próprio celular. Funcio
   pin, aparecem os eventos de lá. Abre na cidade, ou
   na sua casa se a localização estiver liberada. Mapa do OpenStreetMap, sem chave.
 - **Salvos:** toque no marcador de qualquer card para guardar o evento; ele fica lá até o dia do evento.
-- **Ajustes:** tema claro, escuro ou do celular, e a localização liga e desliga quando quiser.
+- **Ajustes:** tema claro, escuro ou do celular, e a localização liga e desliga quando quiser. No Android, dá para
+  procurar e instalar a versão nova do app por ali.
 - Eventos que já aconteceram somem sozinhos.
 
 ## Como funciona
