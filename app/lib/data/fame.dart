@@ -1,7 +1,8 @@
 // "Really famous", each one among its own: an act is measured against its genre, not against all
 // music (270 thousand Deezer fans are a giant of metal and nobody special in pop), a comedian against
-// comedy, and an act from the city's own state needs far less (Os Serranos and TNT fill any room in
-// Porto Alegre). Where the numbers come from:
+// comedy, and an act from the city's own state needs far less (a band that fills any
+// room at home may be unknown in the next state). No artist is named in the code: whoever a site lists
+// is looked up. Where the numbers come from:
 // - Deezer: fans, and the genre of the albums;
 // - Wikipedia in Portuguese: what the name is, where it is from (the article's categories: "Bandas de
 //   Porto Alegre", "Humoristas de stand-up do Brasil") and how much it is read;
@@ -86,7 +87,7 @@ class Fame {
 
   String _key(String name) => fold(name).replaceAll(RegExp(r'\s+'), ' ').trim();
 
-  /// To compare names: "Fábio Júnior" is "Fabio Jr.", "Revelação" is "Grupo Revelação".
+  /// To compare names: "Júnior" is "Jr.", and "Grupo X", "Banda X" are X.
   String _bare(String s) {
     final f = fold(s).replaceAll(RegExp(r'\bjunior\b'), 'jr').replaceAll(RegExp(r'\be\b|&'), ' ');
     final short = f.replaceFirst(RegExp(r'^\s*(grupo|banda|dupla)\s+'), '');
@@ -114,7 +115,7 @@ class Fame {
       for (final a in found) {
         if (_bare(a['name'] ?? '') == _bare(name) && ((a['nb_fan'] ?? 0) as num) > ((best?['nb_fan'] ?? -1) as num)) best = a as Map;
       }
-      // "Tarja" is billed by the first name alone: the first result, if it is that name and a big act
+      // billed by the first name alone: the first result, if it begins with that name and is a big act
       final first = found.firstOrNull as Map?;
       if (best == null && _oneWord(name) && fold('${first?['name']}').startsWith('${fold(name)} ') && ((first?['nb_fan'] ?? 0) as num) >= 100000) {
         best = first;
@@ -148,9 +149,9 @@ class Fame {
   String? _byFans(String name, String category, Map<String, Object?> f) {
     final fans = f['fans'] as int;
     if (category == 'comedia' && !_oneWord(name) && fans >= FameRules.fansComedy) return '$fans fãs no Deezer, no humor';
-    // a play called "Aurora" is not the singer Aurora
+    // a play with a woman's name is not the singer of that name
     if (_oneWord(name) && _stage.contains(category)) return null;
-    // "Oficina: desenho" is not Oficina G3
+    // a workshop ("Oficina") is not the band whose name begins with that word
     if (f['guess'] == true && category != 'show') return null;
     return fans >= FameRules.fansAny || fans >= _bar(f) ? '$fans fãs no Deezer' : null;
   }
@@ -174,7 +175,7 @@ class Fame {
         for (final c in (p['categories'] as List? ?? [])) fold('${c['title']}'.replaceFirst(RegExp(r'^[^:]*:'), '')),
       ].where((c) => !_noise.hasMatch(c));
       final text = [fold(p['description'] ?? ''), ...cats].join('; ');
-      // "Revelação (telenovela)" is not who plays: the next result may be
+      // a soap opera of that name is not who plays: the next result may be
       if (lang == 'pt' && ![_music, _comedy, _other].any((k) => k.hasMatch(text))) continue;
       final views = [for (final v in ((p['pageviews'] as Map?) ?? {}).values) ((v ?? 0) as num).toInt()];
       return {
@@ -206,7 +207,7 @@ class Fame {
   }
 
   /// For who has no article, or one few read: a comedian much in the news, or someone whose news are
-  /// mostly from here (Vera Loca: 11 of the year's 15 name the state; Dazaranha, next door: 3 of 77).
+  /// mostly from here (measured: 11 of 15 name the state for a band from it, 3 of 77 for one next door).
   Future<String?> _byYearNews(String name, String category, Map<String, Object?> f) async {
     final share = FameRules.localBig[place.uf] ?? FameRules.local;
     final comedy = category == 'comedia';

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -671,6 +672,22 @@ void main() {
     expect(await fame.quick('TARJA', category: 'outros'), isNull);
   });
 
+  test('fame: looked up as each site answers, not after the last one', () async {
+    Event show(String id, String title) => Event(id: id, title: title, category: 'show', start: DateTime.utc(2099), venue: Venue(lat: 1, lng: 1), detailed: true);
+    final store = Store.memory();
+    final slow = _Slow('y', [show('y-1', 'Banda Enorme Dois')]);
+    final c = Collector(store,
+        net: fameSites({'Banda Enorme Um': (900000, 152, [], 0), 'Banda Enorme Dois': (900000, 152, [], 0)}), sources: [_OneShot('x', [show('x-1', 'Banda Enorme Um')]), slow]);
+    final done = c.refresh(() {});
+    for (var i = 0; i < 100 && !store.events.any((e) => e.famous); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    expect([for (final e in store.events) (e.id, e.famous)], [('x-1', true)], reason: 'the other site has not answered yet');
+    slow.go.complete();
+    await done;
+    expect(store.events.every((e) => e.famous && e.fameChecked), true);
+  });
+
   test('fame: from here', () {
     const pa = City('Belém', 'PA', 0, 0), ms = City('Campo Grande', 'MS', 0, 0), mt = City('Cuiabá', 'MT', 0, 0);
     expect(fromHere('bandas do para', pa), true);
@@ -897,6 +914,17 @@ void main() {
   });
 }
 
+
+/// Lists nothing until told to.
+class _Slow extends _OneShot {
+  _Slow(super.name, super.events);
+  final go = Completer<void>();
+  @override
+  Stream<List<Event>> list(Net net) async* {
+    await go.future;
+    yield events;
+  }
+}
 
 class _OneShot implements EventSource {
   _OneShot(this.name, this.events);
