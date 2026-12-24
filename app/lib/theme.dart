@@ -138,6 +138,17 @@ ThemeData buildTheme(Brightness b) {
       trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.transparent : p.line),
     ),
     radioTheme: RadioThemeData(fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.ink : p.muted)),
+    chipTheme: ChipThemeData(
+      showCheckmark: false,
+      color: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.ink : p.field),
+      labelStyle: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? p.paper : p.ink),
+      ),
+      side: BorderSide.none,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: p.ink, linearTrackColor: p.line),
     listTileTheme: ListTileThemeData(iconColor: p.muted, textColor: p.ink),
     snackBarTheme: SnackBarThemeData(backgroundColor: p.ink, contentTextStyle: TextStyle(color: p.paper), behavior: SnackBarBehavior.floating),

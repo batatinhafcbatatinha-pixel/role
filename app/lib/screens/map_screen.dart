@@ -141,7 +141,10 @@ class _MapScreenState extends State<MapScreen> {
       }
     }
     return Scaffold(
-      appBar: AppBar(title: Text('Mapa · ${city.name}'), centerTitle: false),
+      appBar: AppBar(title: Text('Mapa · ${city.name}'), centerTitle: false, actions: [
+        // the map follows the filters chosen on Início: say so, and let them go
+        if (st.filters.any) TextButton(onPressed: () => st..filters.clear()..changed(), child: const Text('Tirar filtros')),
+      ]),
       body: FlutterMap(
         mapController: _map,
         options: MapOptions(

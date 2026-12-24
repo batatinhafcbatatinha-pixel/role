@@ -81,7 +81,7 @@ class _CityScreenState extends State<CityScreen> {
                   for (final c in list)
                     ListTile(
                       title: Text(c.name, style: TextStyle(fontWeight: c == st.city ? FontWeight.w700 : FontWeight.w500)),
-                      subtitle: Text(c.state),
+                      subtitle: Text(c.state, style: TextStyle(color: p.muted)),
                       trailing: c == st.city ? Icon(Icons.check, color: p.ink) : null,
                       onTap: () => _choose(c),
                     ),

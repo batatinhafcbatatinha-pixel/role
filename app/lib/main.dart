@@ -84,12 +84,18 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     const pages = [HomeScreen(), CinemaScreen(), MapScreen(), SavedScreen(), SettingsScreen()];
     // a tab is built the first time it is opened (Cinema asks Ingresso.com only then), and kept after
-    return Scaffold(
+    // "voltar" on another tab goes to Início; there, it leaves the app
+    return PopScope(
+      canPop: _tab == 0,
+      onPopInvokedWithResult: (left, _) {
+        if (!left) setState(() => _tab = 0);
+      },
+      child: Scaffold(
       body: IndexedStack(index: _tab, children: [
         for (var i = 0; i < pages.length; i++) _opened.contains(i) ? pages[i] : const SizedBox.shrink(),
       ]),
       bottomNavigationBar: _NavBar(index: _tab, onTap: (i) => setState(() => _opened.add(_tab = i))),
-    );
+    ));
   }
 }
 

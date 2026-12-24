@@ -108,18 +108,19 @@ class SettingsScreen extends StatelessWidget {
         ),
         const _About(
           title: 'Como o "Só famosos" decide',
-          text: 'Muitos fãs no Deezer, ou artigo na Wikipédia sobre a pessoa, banda ou clube com muitas notícias recentes, muitos leitores ou muitos seguidores nas redes. Jogos de Grêmio e Inter sempre contam.',
+          text: 'Muitos fãs no Deezer, ou artigo na Wikipédia sobre a pessoa, banda ou clube com muitas notícias recentes, muitos leitores ou muitos seguidores nas redes. Jogos dos grandes clubes sempre contam.',
         ),
       ]),
     );
   }
 
-  static String _ago(DateTime d) {
-    final m = DateTime.now().difference(d).inMinutes;
+  static String _ago(DateTime at) {
+    final m = DateTime.now().difference(at).inMinutes;
     if (m < 1) return 'agora há pouco';
     if (m < 60) return 'há $m min';
     if (m < 60 * 24) return 'há ${m ~/ 60} h';
-    return 'há ${m ~/ (60 * 24)} dias';
+    final d = m ~/ (60 * 24);
+    return d == 1 ? 'há 1 dia' : 'há $d dias';
   }
 }
 
