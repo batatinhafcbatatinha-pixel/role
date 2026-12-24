@@ -144,6 +144,8 @@ class Collector {
                   seen.add(e.id);
                   final old = byId[e.id];
                   if (old == null) {
+                    // online or cancelled, its details said last time: not asked again for a week
+                    if (!e.detailed && net.pages.fresh(e.id, net.known)?.isEmpty == true) continue;
                     enrich(e);
                     byId[e.id] = e;
                     store.events.add(e);
@@ -199,6 +201,7 @@ class Collector {
         final keep = await src.details(net, e);
         if (!keep) {
           drop.add(e);
+          store.pages.read(e.id, []);
         } else {
           e.detailed = true;
           enrich(e);

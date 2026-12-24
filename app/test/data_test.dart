@@ -488,6 +488,16 @@ void main() {
     expect(store.events.single.famousName, 'Pitty');
   });
 
+  test('an event its details turn down is not asked again on the next refresh', () async {
+    final store = Store.memory();
+    final site = _Refuses();
+    final c = Collector(store, net: Net(MockClient((_) async => http.Response('', 404))), sources: [site]);
+    await c.refresh(() {});
+    await c.refresh(() {});
+    expect(store.events, isEmpty);
+    expect(site.asked, 1);
+  });
+
   test('an end years after the start is a placeholder, not a date', () {
     final placeholder = Event(id: 'a', title: 'Orquestra', category: 'show', start: DateTime.utc(2024, 9, 22), end: DateTime.fromMillisecondsSinceEpoch(70660592100 * 1000, isUtc: true), venue: Venue());
     expect(placeholder.isOver, isTrue);
@@ -684,4 +694,21 @@ class _OneShot implements EventSource {
 
   @override
   Future<bool> details(Net net, Event e) async => true;
+}
+
+/// Lists one online event, which its details turn down.
+class _Refuses implements EventSource {
+  int asked = 0;
+  @override
+  String get name => 'x';
+  @override
+  Stream<List<Event>> list(Net net) async* {
+    yield [Event(id: 'x-1', title: 'Curso online', category: 'outros', start: DateTime.utc(2099))];
+  }
+
+  @override
+  Future<bool> details(Net net, Event e) async {
+    asked++;
+    return false;
+  }
 }
