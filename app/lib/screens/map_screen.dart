@@ -7,7 +7,7 @@ import 'package:latlong2/latlong.dart';
 import '../app_state.dart';
 import '../data/event.dart';
 import '../data/geo.dart' show km;
-import '../format.dart';
+import '../titles.dart' show calmCaps;
 import '../theme.dart';
 import '../widgets/event_card.dart';
 import '../widgets/map_tiles.dart';
@@ -94,24 +94,18 @@ class _MapScreenState extends State<MapScreen> {
           controller: scroll,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 2),
-              child: Text(p.name, style: bold(20, Palette.of(ctx).ink)),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 2),
+              child: Text(calmCaps(p.name), style: bold(20, Palette.of(ctx).ink)),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
               child: Text(p.events.length == 1 ? '1 evento' : '${p.events.length} eventos', style: TextStyle(color: Palette.of(ctx).muted)),
             ),
             for (final e in p.events..sort((a, b) => a.start.compareTo(b.start)))
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                leading: ClipRRect(borderRadius: BorderRadius.circular(8), child: SizedBox(width: 64, height: 52, child: EventImage(e, height: 52))),
-                title: Text(e.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text('${eventWhen(e)} · ${priceLine(e)}'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  openEvent(context, e);
-                },
-              ),
+              EventRow(e, onTap: () {
+                Navigator.pop(ctx);
+                openEvent(context, e);
+              }),
           ],
         ),
       ),
@@ -141,7 +135,7 @@ class _MapScreenState extends State<MapScreen> {
       }
     }
     return Scaffold(
-      appBar: AppBar(title: Text('Mapa · ${city.name}'), centerTitle: false, actions: [
+      appBar: AppBar(title: Text('Mapa de ${city.name}'), centerTitle: false, actions: [
         // the map follows the filters chosen on Início: say so, and let them go
         if (st.filters.any) TextButton(onPressed: () => st..filters.clear()..changed(), child: const Text('Tirar filtros')),
       ]),

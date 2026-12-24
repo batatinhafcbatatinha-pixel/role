@@ -8,6 +8,7 @@ import '../data/event.dart';
 import '../format.dart';
 import '../widgets/event_card.dart';
 import '../theme.dart';
+import '../titles.dart';
 import '../widgets/map_tiles.dart';
 import '../data/place.dart';
 
@@ -44,7 +45,7 @@ class _DetailScreenState extends State<DetailScreen> {
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const ListTile(title: Text('Comprar em qual site?', style: TextStyle(fontWeight: FontWeight.w700))),
+          const ListTile(title: Text('Abrir qual site?', style: TextStyle(fontWeight: FontWeight.w700))),
           for (final src in e.sources)
             ListTile(
               leading: const Icon(Icons.open_in_new),
@@ -64,6 +65,8 @@ class _DetailScreenState extends State<DetailScreen> {
     final p = Palette.of(context);
     final st = AppScope.of(context);
     final dist = st.distanceTo(e);
+    final priceFrom = e.priceFrom;
+    final free = e.isFree || priceFrom == 0;
     final top = MediaQuery.paddingOf(context).top;
     Widget heading(String t) => Padding(
           padding: const EdgeInsets.only(top: 26, bottom: 12),
@@ -75,7 +78,7 @@ class _DetailScreenState extends State<DetailScreen> {
           pinned: true,
           expandedHeight: MediaQuery.sizeOf(context).width / eventAspect,
           backgroundColor: p.paper,
-          title: CollapsedTitle(e.title),
+          title: CollapsedTitle(e.shownTitle),
           leading: Padding(
             padding: const EdgeInsets.all(8),
             child: Material(
@@ -107,16 +110,18 @@ class _DetailScreenState extends State<DetailScreen> {
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           sliver: SliverList.list(children: [
-            Text(e.title, style: bold(24, p.ink)),
+            Text(e.shownTitle, style: bold(24, p.ink)),
             const SizedBox(height: 14),
-            _Line(icon: Icons.calendar_today_outlined, text: longWhen(e.start, time: e.timeKnown) + (e.timeKnown ? '' : '\nHorário no site de venda')),
+            _Line(icon: Icons.calendar_today_outlined, text: running(e)
+                  ? 'Até ${longWhen(e.endsAt, time: false).toLowerCase()}\nDesde ${longWhen(e.start, time: false).toLowerCase()}'
+                  : longWhen(e.start, time: e.timeKnown) + (e.timeKnown ? '' : '\nHorário no site de venda')),
             _Line(
               icon: Icons.place_outlined,
-              text: [e.venue.name, e.venue.address].whereType<String>().where((x) => x.isNotEmpty).join('\n').ifEmpty(e.venue.city ?? place.name),
+              text: [if (e.venue.name != null) calmCaps(e.venue.name!.trim()), e.venue.address].whereType<String>().map((x) => x.replaceAll(RegExp(r'\s+'), ' ').trim()).where((x) => x.isNotEmpty).join('\n').ifEmpty(e.venue.city ?? place.name),
               trailing: dist != null ? distance(dist) : null,
             ),
             if (e.opening != null) _Line(icon: Icons.mic_none, text: 'Abertura: ${e.opening}'),
-            if (e.famous) _Line(icon: Icons.star_outline, text: e.famousName == null ? 'Atração conhecida' : '${e.famousName} é conhecido do grande público'),
+            if (e.famous) _Line(icon: Icons.star_outline, text: e.famousName == null ? 'Atração conhecida' : 'Atração conhecida: ${calmCaps(e.famousName!)}'),
             if (loading) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: LinearProgressIndicator(minHeight: 2, borderRadius: BorderRadius.circular(2))),
             heading('Ingressos'),
             _Prices(e),
@@ -190,15 +195,15 @@ class _DetailScreenState extends State<DetailScreen> {
                   child: Row(children: [
                     Expanded(
                       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(shortPrice(e) == null ? 'Preço' : (e.priceFrom == 0 ? 'Entrada' : 'A partir de'), style: TextStyle(fontSize: 13, color: p.muted)),
+                        Text(priceFrom == null ? 'Preço' : (free ? 'Entrada' : (e.freeToo ? 'Grátis ou a partir de' : 'A partir de')), style: TextStyle(fontSize: 13, color: p.muted)),
                         const SizedBox(height: 1),
-                        Text(shortPrice(e) == null ? 'No site' : (e.priceFrom == 0 ? 'Grátis' : shortPrice(e)!), style: bold(20, p.ink)),
+                        Text(e.soldOut ? 'Esgotado' : (free ? 'Grátis' : (priceFrom == null ? 'No site' : money(priceFrom))), style: bold(20, p.ink)),
                       ]),
                     ),
                     FilledButton(
                       style: FilledButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 22)),
                       onPressed: _buy,
-                      child: Text(e.sources.length == 1 ? 'Comprar no ${e.sources.first.site}' : 'Comprar (${e.sources.length} sites)'),
+                      child: Text(e.sources.length == 1 ? '${free || e.soldOut ? 'Ver' : 'Comprar'} no ${e.sources.first.site}' : '${free || e.soldOut ? 'Ver' : 'Comprar'} em ${e.sources.length} sites'),
                     ),
                   ]),
                 ),
@@ -299,7 +304,7 @@ class _Prices extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 11),
             decoration: BoxDecoration(border: Border(top: BorderSide(color: p.line))),
             child: Row(children: [
-              Expanded(child: Text(s.name, style: TextStyle(fontSize: 15, color: p.ink))),
+              Expanded(child: Text(ticketName(s.name), style: TextStyle(fontSize: 15, color: p.ink))),
               SizedBox(width: 86, child: Text(price(s.inteira), textAlign: TextAlign.right, style: num)),
               if (half) SizedBox(width: 86, child: Text(price(s.meia), textAlign: TextAlign.right, style: num.copyWith(color: s.meia == null ? p.muted : p.ink))),
             ]),
@@ -308,7 +313,7 @@ class _Prices extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(left: 12, bottom: 8),
               child: Row(children: [
-                Expanded(child: Text(o.$2, style: TextStyle(fontSize: 13, color: p.muted))),
+                Expanded(child: Text(ticketName(o.$2), style: TextStyle(fontSize: 13, color: p.muted))),
                 Text(price(o.$3), style: TextStyle(fontSize: 13, color: p.muted)),
               ]),
             ),

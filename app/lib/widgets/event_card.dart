@@ -9,6 +9,7 @@ import '../data/place.dart';
 import '../format.dart';
 import '../screens/detail_screen.dart';
 import '../theme.dart';
+import '../titles.dart';
 
 /// Sites draw their pictures at about 1.91:1 (1400×733); shown like that, nothing is cut.
 const eventAspect = 1.91;
@@ -85,6 +86,57 @@ IconData _icon(String category) => switch (category) {
       _ => Icons.event_outlined,
     };
 
+/// An event in a list, as the person chose to see them: large pictures or compact rows.
+class EventItem extends StatelessWidget {
+  const EventItem(this.event, {super.key});
+  final Event event;
+
+  @override
+  Widget build(BuildContext context) => AppScope.of(context).compact ? EventRow(event) : EventCard(event);
+}
+
+String _where(BuildContext context, Event e) {
+  final dist = AppScope.of(context).distanceTo(e);
+  final name = calmCaps(e.venue.name?.trim() ?? e.venue.city ?? place.name);
+  return dist == null ? name : '$name, a ${distance(dist)}';
+}
+
+/// An event as a row: a small picture, then the same facts as the card.
+class EventRow extends StatelessWidget {
+  const EventRow(this.event, {super.key, this.onTap});
+  final Event event;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final small = TextStyle(fontSize: 13, height: 1.3, color: p.muted);
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap ?? () => openEvent(context, event),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 9, 4, 9),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ClipRRect(borderRadius: BorderRadius.circular(6), child: SizedBox(width: 108, height: 78, child: EventImage(event, height: 78))),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(event.shownTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: bold(15, p.ink)),
+                const SizedBox(height: 3),
+                Text(eventWhen(event), maxLines: 1, overflow: TextOverflow.ellipsis, style: small.copyWith(color: p.ink)),
+                Text(_where(context, event), maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+                Text(priceLine(event), maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+              ]),
+            ),
+            SaveButton(event, onPicture: false),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 /// An event in a list: the picture, then when, what, where and how much.
 class EventCard extends StatelessWidget {
   const EventCard(this.event, {super.key});
@@ -92,10 +144,7 @@ class EventCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final st = AppScope.of(context);
     final p = Palette.of(context);
-    final dist = st.distanceTo(event);
-    final price = shortPrice(event);
     final extras = [
       if (event.meia != null) 'meia',
       if (event.idoso != null) 'idoso',
@@ -128,27 +177,23 @@ class EventCard extends StatelessWidget {
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.muted),
             ),
             const SizedBox(height: 3),
-            Text(event.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: bold(17, p.ink)),
+            Text(event.shownTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: bold(17, p.ink)),
             const SizedBox(height: 3),
             Text(
-              [event.venue.name ?? event.venue.city ?? place.name, if (dist != null) distance(dist)].join(' · '),
+              _where(context, event),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 14, color: p.muted),
             ),
             const SizedBox(height: 5),
-            Text.rich(
-              TextSpan(children: [
-                TextSpan(
-                  text: price == null ? 'Preço no site' : (price == 'GRÁTIS' ? 'Grátis' : 'A partir de $price'),
-                  style: TextStyle(fontWeight: FontWeight.w600, color: p.ink),
-                ),
-                if (extras.isNotEmpty) TextSpan(text: '  ·  ${extras.join(', ')}', style: TextStyle(color: p.muted)),
-              ]),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 14),
-            ),
+            // the price, and at the other end the discounts there are
+            Row(children: [
+              Text(priceLine(event), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: p.ink)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(extras.join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: TextStyle(fontSize: 13, color: p.muted)),
+              ),
+            ]),
           ]),
         ),
       ),
@@ -158,8 +203,11 @@ class EventCard extends StatelessWidget {
 
 /// The bookmark on a card's picture: saves the event (or forgets it), without opening it.
 class SaveButton extends StatelessWidget {
-  const SaveButton(this.event, {super.key});
+  const SaveButton(this.event, {super.key, this.onPicture = true});
   final Event event;
+
+  /// Over a picture it needs a dark disc behind it; on the page it does not.
+  final bool onPicture;
 
   @override
   Widget build(BuildContext context) {
@@ -169,14 +217,14 @@ class SaveButton extends StatelessWidget {
       button: true,
       label: saved ? 'Tirar dos salvos' : 'Salvar',
       child: Material(
-        color: const Color(0x99000000),
+        color: onPicture ? const Color(0x99000000) : Colors.transparent,
         shape: const CircleBorder(),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: () => st.toggleSaved(event),
           child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Icon(saved ? Icons.bookmark : Icons.bookmark_border, size: 22, color: Colors.white),
+            padding: EdgeInsets.all(onPicture ? 8 : 12),
+            child: Icon(saved ? Icons.bookmark : Icons.bookmark_border, size: 22, color: onPicture ? Colors.white : (saved ? Palette.of(context).ink : Palette.of(context).muted)),
           ),
         ),
       ),

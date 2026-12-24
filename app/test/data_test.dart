@@ -16,6 +16,7 @@ import 'package:role/data/net.dart';
 import 'package:role/data/images.dart';
 import 'package:role/data/pages.dart';
 import 'package:role/screens/home_screen.dart' show dayGroup, ongoing;
+import 'package:role/titles.dart';
 import 'package:role/data/store.dart';
 import 'package:role/data/merge.dart';
 import 'package:role/data/parse.dart';
@@ -97,9 +98,64 @@ void main() {
     expect([for (final r in s) (r.name, r.inteira, r.meia)], [('Pista', 200.0, 100.0), ('Camarote', 400.0, null)]);
   });
 
+  test('a price for children is not the price of the sector', () {
+    final s = sectors(const [
+      Ticket('CEIA - INTEIRO (ACIMA DE 13 ANOS)', 715),
+      Ticket('CEIA (DE 8 A 13 ANOS)', 341),
+      Ticket('CEIA (CRIANÇAS DE 0 A 7 ANOS)', 0),
+    ]);
+    expect([for (final r in s) (r.name, r.inteira)], [
+      ('CEIA (CRIANÇAS DE 0 A 7 ANOS)', 0.0),
+      ('CEIA (DE 8 A 13 ANOS)', 341.0),
+      ('CEIA - INTEIRO (ACIMA DE 13 ANOS)', 715.0),
+    ]);
+    final lots = sectors(const [Ticket('Pista - 1º lote', 80), Ticket('Pista - 2º lote', 100)]);
+    expect([for (final r in lots) (r.name, r.inteira)], [('Pista', 80.0)]);
+  });
+
+  test('titles read without the poster: no date, place or shouting', () {
+    final cases = <(String, String?, String)>[
+      ('BOTA UM FUNK // 25.12 - SEXTA  // Cabaret Poa', 'Cabaret Poa', 'Bota um Funk'),
+      ('AMNÉSIA // SÁBADO - 26.12 // CABARET POA', 'Cabaret', 'Amnésia'),
+      ('INFERNINHO // SÁBADO - 30.01 // FUNK, POP e HITS // CABARET POA', 'Cabaret Poa', 'Inferninho - Funk, Pop e Hits'),
+      ('BOILER NERD :: VAMPIRE NITE \u{1FA78}:: CAMAROTE OPEN BAR :: 23/01/27', null, 'Boiler Nerd - Vampire Nite - Camarote Open Bar'),
+      ('Na Tábua com El Topador | 21 de janeiro | Rancho Tabacaray', 'Rancho Tabacaray', 'Na Tábua com El Topador'),
+      ('Golden Night no Barco Cisne Branco em 30.01.2027', 'Barco Cisne Branco', 'Golden Night no Barco Cisne Branco'),
+      ('CEIA DE NATAL 2026 - NOI GASTRONOMIA', 'NOI GASTRONOMIA - restaurante do ArtHotel', 'Ceia de Natal 2026'),
+      ('LUÍSA SONZA | BRUTAL PARAÍSO TOUR', null, 'Luísa Sonza - Brutal Paraíso Tour'),
+      ('CPM 22', null, 'CPM 22'),
+      ('Bloco do Cosmic 2.0', null, 'Bloco do Cosmic 2.0'),
+      ('DUCA LEINDECKER – LADO A | AS MAIS PEDIDAS', null, 'Duca Leindecker - Lado A - As Mais Pedidas'),
+      ('Phantasy Especial: CORTIS DAY!', null, 'Phantasy Especial: Cortis Day!'),
+      ('festa C.U.N.T', 'VOGUE 409', 'festa C.U.N.T'),
+      ('PEDALANDO COM A EPTC', 'SEDE EPTC', 'Pedalando com a EPTC'),
+      ('PITTY', null, 'Pitty'),
+      ('Ceia de Natal com música ao vivo , atração será o Saxofonista Inácio Longhi.', 'Av. X, 1', 'Ceia de Natal com música ao vivo, atração será o Saxofonista Inácio Longhi'),
+      ('FÁBIO JR.', null, 'Fábio Jr.'),
+      ('PAGODE DO OPINIÃO com Pagode do Jailson', null, 'Pagode do Opinião com Pagode do Jailson'),
+      ('2000 - a festa MTV hits! // sexta 01 de janeiro de 2027  // Cabaret Poa', 'R. Sete de Setembro, 708', '2000 - a festa MTV hits! - Cabaret Poa'),
+      ('Fotografia: a Música de Tom Jobim, com Ayres Potthoff', 'Instituto Ling', 'Fotografia: a Música de Tom Jobim, com Ayres Potthoff'),
+      ('Sexta', null, 'Sexta'),
+    ];
+    for (final (title, venue, shown) in cases) {
+      expect(readableTitle(title, venue: venue), shown);
+    }
+  });
+
+  test('a free ticket beside paid ones shows, unless it is not for everyone', () {
+    Event with_(String ticket) => Event(id: 'a', title: 'Festa', category: 'festa', start: DateTime.utc(2099), venue: Venue(), priceFrom: 20, tickets: [Ticket(ticket, 0), const Ticket('Lote 1', 20)]);
+    expect(with_('Ingresso FREE válido até as 20h').freeToo, isTrue);
+    expect(with_('ENTRADA GRÁTIS ATÉ 01H30 (R\$35,00 após)').freeToo, isTrue);
+    expect(with_('CEIA (CRIANÇAS DE 0 A 7 ANOS)').freeToo, isFalse);
+    expect(with_('INGRESSO CONSUMIVEL: R\$100,00').freeToo, isFalse);
+    expect(with_('BOLSA para VIOLÃO').freeToo, isFalse);
+  });
+
   test('categories and unwanted events', () {
     expect(category('stand-up-comedy', 'Thiago Ventura - Novo show'), 'comedia');
     expect(category('', 'Grêmio x Inter'), 'futebol');
+    expect(category('', 'ULTIMOS PECADOS DE 2026'), 'outros');
+    expect(category('', 'Uma peça de Nelson Rodrigues'), 'teatro');
     expect(category('', 'Circo Tihany'), 'circo');
     expect(category('show-musica-festa', 'Skank - Turnê de Despedida'), 'show');
     expect(unwanted('cursos-e-workshops', 'Oficina'), isTrue);
@@ -348,6 +404,22 @@ void main() {
     expect(e.start, DateTime.parse('2027-02-27T18:45:00-03:00'));
     expect(e.sources.single.url, 'https://www.ticketsforfun.com.br/evento/laura-pausini');
     expect(e.image, startsWith('https://'));
+  });
+
+  test('two listings of one site are two events', () {
+    Event at(String title, String start, String venue, String url, {String site = 'Sympla'}) => ev(title, start, sources: [Source(site, url)], venue: Venue(name: venue));
+    final dinners = [
+      at('CEIA DE NATAL 2026 - NOI GASTRONOMIA', '2099-12-24T23:00:00Z', 'NOI', 'a'),
+      at('Ceia de Natal 2026 - Guapo Gastronomia', '2099-12-24T23:00:00Z', 'Guapo', 'b'),
+      at('Sessão de Férias - Cúpula 10h', '2099-12-24T13:00:00Z', 'Planetário', 'c'),
+      at('Sessão de Férias - Cúpula 11h', '2099-12-24T14:00:00Z', 'Planetário', 'd'),
+    ];
+    expect(dedupe(dinners), hasLength(4));
+    final twice = [at('Mostra', '2099-12-24T13:00:00Z', 'Casa', 'a'), at('Mostra', '2099-12-24T13:00:00Z', 'Casa', 'b')];
+    expect(dedupe(twice), hasLength(1));
+    // the other site's copy joins one dinner, not both
+    final copy = at('Ceia de Natal - NOI Gastronomia', '2099-12-24T23:00:00Z', 'NOI', 'e', site: 'Uhuu');
+    expect(dedupe([...dinners, copy]), hasLength(4));
   });
 
   test('merging leaves the stored events as they were', () {
@@ -611,7 +683,7 @@ void main() {
     final noon = DateTime.parse('2026-12-17T12:00:00-03:00');
     expect({for (final e in s.byKind(noon).entries) e.key: [for (final x in e.value) x.time]}, {
       'Dublado': ['15:20', '22:00'],
-      'Legendado · 3D': ['00:01'],
+      'Legendado, 3D': ['00:01'],
     });
     final night = DateTime.parse('2026-12-17T23:00:00-03:00');
     expect([for (final x in s.byKind(night).values.expand((l) => l)) x.time], ['00:01'], reason: 'the 00:01 session is past midnight');

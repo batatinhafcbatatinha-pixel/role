@@ -50,7 +50,6 @@ class _CityScreenState extends State<CityScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: TextField(
-            autofocus: true,
             textInputAction: TextInputAction.search,
             onChanged: (t) => setState(() => _query = t),
             decoration: InputDecoration(
@@ -58,7 +57,7 @@ class _CityScreenState extends State<CityScreen> {
               prefixIcon: const Icon(Icons.search),
               filled: true,
               fillColor: p.field,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
             ),
           ),
         ),
@@ -75,7 +74,7 @@ class _CityScreenState extends State<CityScreen> {
                     ),
                   if (_query.isEmpty)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                       child: Text('Capitais', style: TextStyle(fontWeight: FontWeight.w600, color: p.muted)),
                     ),
                   for (final c in list)

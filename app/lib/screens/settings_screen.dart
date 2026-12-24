@@ -19,24 +19,12 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
         const _Header('Aparência'),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-          child: Row(children: [
-            for (final (mode, label, icon) in const [
-              (ThemeMode.system, 'Do celular', Icons.brightness_auto_outlined),
-              (ThemeMode.light, 'Claro', Icons.light_mode_outlined),
-              (ThemeMode.dark, 'Escuro', Icons.dark_mode_outlined),
-            ])
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(right: mode == ThemeMode.dark ? 0 : 8),
-                  child: _ThemeOption(label: label, icon: icon, on: st.themeMode == mode, onTap: () => st.themeMode = mode),
-                ),
-              ),
-          ]),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: _ThemePicker(value: st.themeMode, onChanged: (m) => st.themeMode = m),
         ),
         const _Header('Cidade'),
         ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
           title: Text(st.city.label, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text('Eventos, cinema e mapa desta cidade', style: TextStyle(color: p.muted)),
           trailing: Icon(Icons.chevron_right, color: p.muted),
@@ -44,7 +32,7 @@ class SettingsScreen extends StatelessWidget {
         ),
         const _Header('Localização'),
         SwitchListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
           title: const Text('Usar minha localização', style: TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -55,7 +43,7 @@ class SettingsScreen extends StatelessWidget {
         ),
         if (st.locationError != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 12, 0),
+            padding: const EdgeInsets.fromLTRB(16, 4, 12, 0),
             child: Row(children: [
               Icon(Icons.info_outline, size: 18, color: p.muted),
               const SizedBox(width: 8),
@@ -65,7 +53,7 @@ class SettingsScreen extends StatelessWidget {
           ),
         const _Header('Eventos'),
         ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
           title: Text(st.refreshing ? 'Atualizando…' : 'Atualizar agora', style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(
             updated == null ? 'Ainda não atualizado' : 'Última vez ${_ago(updated)}. Atualiza sozinho uma vez por dia, quando você abre o app.',
@@ -77,38 +65,15 @@ class SettingsScreen extends StatelessWidget {
           enabled: !st.refreshing,
           onTap: st.refresh,
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-          child: Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final s in allSources)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  border: Border.all(color: st.failures.containsKey(s.name) ? const Color(0xFFD32F2F) : p.line),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (st.failures.containsKey(s.name)) ...[Icon(Icons.error_outline, size: 14, color: const Color(0xFFD32F2F)), const SizedBox(width: 4)],
-                  Text(s.name, style: TextStyle(fontSize: 13, color: p.ink)),
-                ]),
-              ),
-          ]),
-        ),
-        if (st.failures.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-            child: Text('Os marcados não responderam na última vez; os eventos deles continuam até a próxima.', style: TextStyle(fontSize: 13, color: p.muted)),
-          ),
-        const _Header('Requisições'),
-        _Requests(st.requests),
+        _Sites(failures: st.failures, log: st.requests),
         const _Header('Sobre'),
         const _About(
-          title: 'Sem conta, sem servidor',
-          text: 'O Rolê junta os eventos direto dos sites de ingresso, pelo seu celular. Nada do que você faz sai dele.',
+          title: 'De onde vêm os eventos',
+          text: 'Seu celular lê os sites de ingresso e junta tudo aqui. O Rolê não tem conta nem vende ingresso: a compra é sempre no site.',
         ),
         const _About(
-          title: 'Como o "Só famosos" decide',
-          text: 'Muitos fãs no Deezer, ou artigo na Wikipédia sobre a pessoa, banda ou clube com muitas notícias recentes, muitos leitores ou muitos seguidores nas redes. Jogos dos grandes clubes sempre contam.',
+          title: 'Quem entra em "Só famosos"',
+          text: 'Artistas com muitos fãs no Deezer ou com página na Wikipédia e muita procura. Jogos dos grandes clubes sempre entram.',
         ),
       ]),
     );
@@ -124,48 +89,69 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// What the app asked of each site since it opened: count, failures, data and time.
-class _Requests extends StatelessWidget {
-  const _Requests(this.log);
+/// The ticket sites read, folded: how they answered, and what each cost in requests and data since
+/// the app opened. Few people need it, so one line says whether all is well.
+class _Sites extends StatelessWidget {
+  const _Sites({required this.failures, required this.log});
+  final Map<String, String> failures;
   final List<({DateTime at, String method, String host, String path, int status, int ms, int bytes})> log;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    if (log.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-        child: Text('Nenhuma desde que o app abriu: os eventos vieram do que estava guardado.', style: TextStyle(color: p.muted, height: 1.4)),
-      );
-    }
-    final byHost = <String, ({int n, int failed, int bytes})>{};
+    final red = Theme.of(context).colorScheme.error;
+    final byHost = <String, ({int n, int bytes})>{};
     for (final h in log) {
       final host = h.host.replaceFirst(RegExp(r'^www\.'), '');
-      final o = byHost[host] ?? (n: 0, failed: 0, bytes: 0);
-      byHost[host] = (n: o.n + 1, failed: o.failed + (h.status == 0 || h.status >= 400 ? 1 : 0), bytes: o.bytes + h.bytes);
+      final o = byHost[host] ?? (n: 0, bytes: 0);
+      byHost[host] = (n: o.n + 1, bytes: o.bytes + h.bytes);
     }
     final hosts = byHost.entries.toList()..sort((a, b) => b.value.n.compareTo(a.value.n));
     final total = log.fold(0, (a, h) => a + h.bytes);
-    final failed = log.where((h) => h.status == 0 || h.status >= 400).length;
     String mb(int b) => b < 1 << 20 ? '${(b / 1024).round()} KB' : '${(b / (1 << 20)).toStringAsFixed(1).replaceAll('.', ',')} MB';
+    final small = TextStyle(fontSize: 13, height: 1.4, color: p.muted);
     return Theme(
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
       child: ExpansionTile(
-        tilePadding: const EdgeInsets.symmetric(horizontal: 20),
-        childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
         iconColor: p.ink,
         collapsedIconColor: p.muted,
-        title: Text('${log.length} desde que o app abriu', style: TextStyle(fontWeight: FontWeight.w600, color: p.ink)),
-        subtitle: Text('${mb(total)} baixados${failed > 0 ? ' · $failed sem resposta ou com erro' : ''}', style: TextStyle(color: p.muted)),
+        title: Text('Sites de ingresso', style: TextStyle(fontWeight: FontWeight.w600, color: p.ink)),
+        subtitle: Text(
+          switch (failures.length) {
+            0 => '${allSources.length} sites, todos funcionando',
+            1 => '${failures.keys.first} não respondeu na última vez',
+            final n => '$n de ${allSources.length} não responderam na última vez',
+          },
+          style: TextStyle(color: p.muted),
+        ),
         children: [
+          for (final s in allSources)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(children: [
+                Expanded(child: Text(s.name, style: TextStyle(fontSize: 15, color: p.ink))),
+                if (failures.containsKey(s.name)) Text('Não respondeu', style: TextStyle(fontSize: 13, color: red)),
+              ]),
+            ),
+          if (failures.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Os eventos de quem não respondeu continuam na lista até a próxima leitura.', style: small)),
+          const SizedBox(height: 16),
+          Text('Uso de internet', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.ink)),
+          const SizedBox(height: 2),
+          Text(
+            log.isEmpty ? 'Nada baixado desde que o app abriu.' : '${log.length} ${log.length == 1 ? 'pedido' : 'pedidos'} e ${mb(total)} desde que o app abriu',
+            style: small,
+          ),
+          const SizedBox(height: 6),
           for (final h in hosts)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(children: [
-                Expanded(child: Text(h.key, style: TextStyle(fontSize: 13.5, color: p.ink), overflow: TextOverflow.ellipsis)),
-                if (h.value.failed > 0) Text('${h.value.failed} erro${h.value.failed > 1 ? 's' : ''}  ', style: TextStyle(fontSize: 12.5, color: const Color(0xFFD32F2F))),
-                Text('${mb(h.value.bytes)}  ', style: TextStyle(fontSize: 12.5, color: p.muted)),
-                SizedBox(width: 38, child: Text('${h.value.n}', textAlign: TextAlign.right, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.ink))),
+                Expanded(child: Text(h.key, style: small, overflow: TextOverflow.ellipsis)),
+                Text(mb(h.value.bytes), style: small),
+                SizedBox(width: 44, child: Text('${h.value.n}', textAlign: TextAlign.right, style: small.copyWith(color: p.ink))),
               ]),
             ),
         ],
@@ -174,35 +160,39 @@ class _Requests extends StatelessWidget {
   }
 }
 
-class _ThemeOption extends StatelessWidget {
-  const _ThemeOption({required this.label, required this.icon, required this.on, required this.onTap});
-  final String label;
-  final IconData icon;
-  final bool on;
-  final VoidCallback onTap;
+/// The three appearances side by side in one well, the chosen one raised.
+class _ThemePicker extends StatelessWidget {
+  const _ThemePicker({required this.value, required this.onChanged});
+  final ThemeMode value;
+  final ValueChanged<ThemeMode> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    return Semantics(
-      selected: on,
-      button: true,
-      child: Material(
-        color: on ? p.ink : p.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: on ? p.ink : p.line)),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Column(children: [
-              Icon(icon, size: 22, color: on ? p.paper : p.ink),
-              const SizedBox(height: 6),
-              Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: on ? p.paper : p.ink)),
-            ]),
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: p.field, borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [
+        for (final (mode, label) in const [(ThemeMode.system, 'Do celular'), (ThemeMode.light, 'Claro'), (ThemeMode.dark, 'Escuro')])
+          Expanded(
+            child: Semantics(
+              selected: value == mode,
+              button: true,
+              child: Material(
+                color: value == mode ? p.ink : Colors.transparent,
+                borderRadius: BorderRadius.circular(9),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(9),
+                  onTap: () => onChanged(mode),
+                  child: SizedBox(
+                    height: 44,
+                    child: Center(child: Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: value == mode ? p.paper : p.ink))),
+                  ),
+                ),
+              ),
+            ),
           ),
-        ),
-      ),
+      ]),
     );
   }
 }
@@ -216,7 +206,7 @@ class _About extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: TextStyle(fontWeight: FontWeight.w600, color: p.ink)),
         const SizedBox(height: 4),
@@ -234,7 +224,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 6),
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 6),
       child: Text(text, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: p.muted)),
     );
   }

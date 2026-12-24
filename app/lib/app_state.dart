@@ -16,6 +16,7 @@ import 'data/net.dart';
 import 'data/parse.dart' show fold;
 import 'data/place.dart';
 import 'data/store.dart';
+import 'titles.dart';
 
 enum SortBy { date, price, distance }
 
@@ -111,7 +112,8 @@ class AppState extends ChangeNotifier {
       case SortBy.date:
         list.sort((a, b) => a.start.compareTo(b.start));
       case SortBy.price:
-        list.sort((a, b) => (a.priceFrom ?? double.infinity).compareTo(b.priceFrom ?? double.infinity));
+        double cost(Event e) => e.freeToo ? 0 : e.priceFrom ?? double.infinity;
+        list.sort((a, b) => cost(a).compareTo(cost(b)));
       case SortBy.distance:
         list.sort((a, b) => (distanceTo(a) ?? double.infinity).compareTo(distanceTo(b) ?? double.infinity));
     }
@@ -205,6 +207,15 @@ class AppState extends ChangeNotifier {
       ThemeMode.dark => 'dark',
       ThemeMode.system => 'system',
     };
+    store.save();
+    notifyListeners();
+  }
+
+  /// The lists as rows with a small picture, several to a screen, instead of large pictures.
+  bool get compact => store.settings['compact'] == true;
+
+  set compact(bool on) {
+    store.settings['compact'] = on;
     store.save();
     notifyListeners();
   }

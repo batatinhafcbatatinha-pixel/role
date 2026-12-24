@@ -85,7 +85,7 @@ class Showing {
     for (final r in rooms) {
       for (final s in r.sessions) {
         if (started(s, now)) continue;
-        (out[s.kinds.join(' · ')] ??= []).add(s);
+        (out[s.kinds.join(', ')] ??= []).add(s);
       }
     }
     for (final l in out.values) {

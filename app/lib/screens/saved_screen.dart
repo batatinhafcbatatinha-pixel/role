@@ -19,11 +19,9 @@ class SavedScreen extends StatelessWidget {
           ? Padding(
               padding: const EdgeInsets.fromLTRB(32, 0, 32, 80),
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(Icons.bookmark_border, size: 30, color: p.muted),
-                const SizedBox(height: 12),
-                Text('Nenhum evento ainda', style: bold(18, p.ink)),
+                Text('Nada salvo ainda', style: bold(18, p.ink)),
                 const SizedBox(height: 6),
-                Text('Toque no marcador de um evento para salvar. Ele fica aqui até o dia do evento.', textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.4, color: p.muted)),
+                Text('Toque no marcador de um evento e ele fica guardado aqui até o dia.', textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.4, color: p.muted)),
               ]),
             )
           : ListView.builder(
@@ -38,7 +36,7 @@ class SavedScreen extends StatelessWidget {
                   child: Icon(Icons.delete_outline, color: p.muted),
                 ),
                 onDismissed: (_) => st.toggleSaved(list[i]),
-                child: EventCard(list[i]),
+                child: EventItem(list[i]),
               ),
             ),
     );

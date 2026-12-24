@@ -94,7 +94,13 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       body: IndexedStack(index: _tab, children: [
         for (var i = 0; i < pages.length; i++) _opened.contains(i) ? pages[i] : const SizedBox.shrink(),
       ]),
-      bottomNavigationBar: _NavBar(index: _tab, onTap: (i) => setState(() => _opened.add(_tab = i))),
+      bottomNavigationBar: _NavBar(index: _tab, onTap: (i) {
+        if (i == 0 && _tab == 0 && homeScroll.hasClients) {
+          homeScroll.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+          return;
+        }
+        setState(() => _opened.add(_tab = i));
+      }),
     ));
   }
 }

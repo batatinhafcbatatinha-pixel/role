@@ -32,6 +32,9 @@ String dayGroup(DateTime start, DateTime now) {
 
 const thisWeek = {'Hoje', 'Amanhã', 'Esta semana', 'Este fim de semana'};
 
+/// The home's list, so that tapping Início while on it goes back to the top.
+final homeScroll = ScrollController();
+
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
@@ -84,6 +87,7 @@ class HomeScreen extends StatelessWidget {
             await Future<void>.delayed(const Duration(milliseconds: 700));
           },
           child: CustomScrollView(
+            controller: homeScroll,
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             slivers: [
               const SliverToBoxAdapter(child: _Header()),
@@ -114,7 +118,7 @@ class HomeScreen extends StatelessWidget {
                   itemCount: items.length,
                   itemBuilder: (_, i) => switch (items[i]) {
                     final String g => _GroupHeading(g),
-                    final Event e => EventCard(e, key: ValueKey(e.id)),
+                    final Event e => EventItem(e, key: ValueKey(e.id)),
                     _ => const SizedBox.shrink(),
                   },
                 ),
@@ -153,10 +157,15 @@ class _Header extends StatelessWidget {
               [
                 if (n > 0) n == 1 ? '1 evento' : '$n eventos',
                 if (st.refreshing) n > 0 ? 'atualizando…' : 'Atualizando…' else if (n == 0) 'Eventos da cidade',
-              ].join(' · '),
+              ].join(', '),
               style: TextStyle(fontSize: 14, color: p.muted),
             ),
           ]),
+        ),
+        IconButton(
+          tooltip: st.compact ? 'Ver com fotos grandes' : 'Ver em lista compacta',
+          onPressed: () => st.compact = !st.compact,
+          icon: Icon(st.compact ? Icons.view_agenda_outlined : Icons.view_list_outlined, color: p.ink),
         ),
         IconButton(
           tooltip: 'Ordenar',
@@ -332,7 +341,23 @@ class _SearchRowState extends State<_SearchRow> {
               );
           return SafeArea(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 4), child: Text('Filtros', style: bold(18, Palette.of(ctx).ink))),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 8, 4),
+                child: SizedBox(
+                  height: 40,
+                  child: Row(children: [
+                    Expanded(child: Text('Filtros', style: bold(18, Palette.of(ctx).ink))),
+                    if (f.famous || f.meia || f.idoso || f.pcd || f.solidario)
+                      TextButton(
+                        onPressed: () {
+                          f.famous = f.meia = f.idoso = f.pcd = f.solidario = false;
+                          st.changed();
+                        },
+                        child: const Text('Limpar'),
+                      ),
+                  ]),
+                ),
+              ),
               sw('Só famosos', 'Artistas, humoristas e times conhecidos', f.famous, (v) => f.famous = v),
               sw('Meia-entrada', null, f.meia, (v) => f.meia = v),
               sw('Ingresso para idosos', null, f.idoso, (v) => f.idoso = v),

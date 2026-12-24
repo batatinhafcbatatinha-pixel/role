@@ -66,9 +66,16 @@ class _CinemaScreenState extends State<CinemaScreen> {
     if (_cityLabel != st.city.label) _load();
     return Scaffold(
       appBar: AppBar(
-        title: Text('Cinema · ${st.city.name}'),
+        // the city is changed by its name, as on Início
+        title: InkWell(
+          onTap: () => pickCity(context),
+          borderRadius: BorderRadius.circular(8),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(child: Text('Cinema em ${st.city.name}', overflow: TextOverflow.ellipsis)),
+            Icon(Icons.expand_more, color: p.muted),
+          ]),
+        ),
         centerTitle: false,
-        actions: [IconButton(tooltip: 'Cidade', onPressed: () => pickCity(context), icon: const Icon(Icons.location_city_outlined))],
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -89,8 +96,6 @@ class _CinemaScreenState extends State<CinemaScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(32, 120, 32, 0),
                   child: Column(children: [
-                    Icon(Icons.movie_outlined, size: 30, color: p.muted),
-                    const SizedBox(height: 12),
                     Text(_noCinemas ? 'Sem cinemas aqui' : 'Nenhum filme', style: bold(18, p.ink)),
                     const SizedBox(height: 6),
                     Text(
@@ -155,7 +160,7 @@ class _Poster extends StatelessWidget {
         Text(movie.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: bold(14, p.ink)),
         const SizedBox(height: 2),
         Text(
-          [if (movie.rating != null) movie.rating!, if (movie.genres.isNotEmpty) movie.genres.first].join(' · '),
+          [if (movie.genres.isNotEmpty) movie.genres.first, if (movie.rating != null) movie.rating!].join(', '),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(fontSize: 12, color: p.muted),
@@ -272,7 +277,7 @@ class _MovieScreenState extends State<MovieScreen> {
       if (m.minutes != null && m.minutes! > 0) '${m.minutes! ~/ 60}h${(m.minutes! % 60).toString().padLeft(2, '0')}',
       if (m.rating != null) m.rating!,
       ...m.genres.take(2),
-    ].join(' · ');
+    ].join(', ');
     final top = MediaQuery.paddingOf(context).top;
     return Scaffold(
       body: CustomScrollView(slivers: [
@@ -385,11 +390,11 @@ class _ShowingBlock extends StatelessWidget {
         Text(
           [
             if (showing.address.isNotEmpty) showing.address,
-            if (distance != null) distance! < 1 ? '${(distance! * 1000).round()} m' : '${distance!.toStringAsFixed(1).replaceAll('.', ',')} km',
-            if (from != null) 'a partir de ${money(from)}',
-          ].join(' · '),
+            if (distance != null) distance! < 1 ? 'a ${(distance! * 1000).round()} m' : 'a ${distance!.toStringAsFixed(1).replaceAll('.', ',')} km',
+          ].join(', '),
           style: TextStyle(fontSize: 13, color: p.muted),
         ),
+        if (from != null) Text('A partir de ${money(from)}', style: TextStyle(fontSize: 13, height: 1.5, fontWeight: FontWeight.w600, color: p.ink)),
         for (final k in showing.byKind(now).entries) ...[
           const SizedBox(height: 10),
           if (k.key.isNotEmpty) Text(k.key, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.muted)),
