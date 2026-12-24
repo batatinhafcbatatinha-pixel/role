@@ -1,5 +1,32 @@
 # Performance
 
+## 2026-12-24: fewer requests, measured on a Galaxy S10e
+
+Porto Alegre, Android 12, profile builds, over Wi-Fi. Requests come from the app's own log (`adb logcat -s flutter`,
+lines `ROLE_NET`); the bytes of a reopening come from the phone's `wlan0` counter.
+
+| Metric | Before | After |
+|---|---|---|
+| Reading every site's listing again | 115 requests, about 10 MB | 38 requests, about 3 MB |
+| Details of events turned down before (online, cancelled) | about 20 requests, every refresh | 0 |
+| Reopening the app and scrolling five screens | 6.4 MB, every time | 14 KB |
+| Frames over 20 ms while scrolling the home | 1.7–2.1% (while refreshing) | 0.5% (idle) |
+| Cold start, same data (median) | 603 ms | 619 ms |
+
+The two frame figures were taken in different conditions and are not a comparison: scrolling was already
+smooth. The "after" refresh ran minutes after the one before it; a day later it also reads the pages of
+events less than a week away and the new ones, so it costs more than this. A first refresh still reads everything.
+
+- `pages.dart` remembers which event pages were read. One with nothing for the city is read again after 7 days;
+  one with an event of the city after 3 days, or every time when the event is less than 7 days away. A page that
+  fails to answer now keeps its events (they used to leave the list).
+- `images.dart` keeps pictures and posters in the app's cache folder (120 MB, 30 days). Flutter's own image
+  cache is only in memory. Downloads now count in Ajustes › Requisições.
+- Football asks ESPN for a month at a time instead of a day (13 requests → 8).
+- The cinema tab keeps the city's id, and each film's days for 12 hours.
+- The English Wikipedia is asked only about names with 1,000 fans or more on Deezer (it was asked 282 times
+  in the first session measured). The effect on a first refresh was not measured.
+
 ## 2026-12-16: merging, folding and saving off the hot path
 
 ### What costs what
