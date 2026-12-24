@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -41,6 +42,18 @@ class RoleApp extends StatelessWidget {
           locale: const Locale('pt', 'BR'),
           supportedLocales: const [Locale('pt', 'BR')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          // the status bar's clock follows the app's theme, not the phone's: an iPhone in light mode
+          // with the app in dark would draw it black on black where there is no top bar (Início)
+          builder: (context, child) {
+            final b = Theme.of(context).brightness;
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle(
+                statusBarBrightness: b, // iOS: the brightness behind it
+                statusBarIconBrightness: b == Brightness.dark ? Brightness.light : Brightness.dark, // Android: its icons
+              ),
+              child: child!,
+            );
+          },
           home: const Shell(),
         ),
       ),
@@ -59,6 +72,19 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   int _tab = 0;
   final _opened = {0};
 
+  /// One per tab, given as its primary: touching the open tab, or the top of an iPhone's screen, goes
+  /// to the top of that list alone, and a short list can still be pulled to refresh.
+  final _scrolls = [for (var i = 0; i < 5; i++) ScrollController()];
+
+  void _open(int i) {
+    final scroll = _scrolls[i];
+    if (i == _tab && scroll.hasClients) {
+      scroll.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+      return;
+    }
+    setState(() => _opened.add(_tab = i));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -68,6 +94,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    for (final s in _scrolls) {
+      s.dispose();
+    }
     super.dispose();
   }
 
@@ -92,15 +121,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       },
       child: Scaffold(
       body: IndexedStack(index: _tab, children: [
-        for (var i = 0; i < pages.length; i++) _opened.contains(i) ? pages[i] : const SizedBox.shrink(),
+        for (var i = 0; i < pages.length; i++) _opened.contains(i) ? PrimaryScrollController(controller: _scrolls[i], child: pages[i]) : const SizedBox.shrink(),
       ]),
-      bottomNavigationBar: _NavBar(index: _tab, onTap: (i) {
-        if (i == 0 && _tab == 0 && homeScroll.hasClients) {
-          homeScroll.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
-          return;
-        }
-        setState(() => _opened.add(_tab = i));
-      }),
+      bottomNavigationBar: _NavBar(index: _tab, onTap: _open),
     ));
   }
 }

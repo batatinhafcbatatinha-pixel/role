@@ -64,7 +64,8 @@ class _CityScreenState extends State<CityScreen> {
         Expanded(
           child: all == null
               ? const Center(child: CircularProgressIndicator())
-              : ListView(children: [
+              // an iPhone's keyboard has no key to close it: dragging the list does
+              : ListView(keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, children: [
                   if (_query.isEmpty && _here != null)
                     ListTile(
                       leading: Icon(Icons.my_location, color: p.ink),

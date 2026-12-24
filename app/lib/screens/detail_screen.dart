@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -11,6 +12,11 @@ import '../theme.dart';
 import '../titles.dart';
 import '../widgets/map_tiles.dart';
 import '../data/place.dart';
+
+/// The way there, in the maps app the phone comes with: Apple Maps on an iPhone, Google Maps elsewhere.
+Uri directions(double lat, double lng) => defaultTargetPlatform == TargetPlatform.iOS
+    ? Uri.parse('https://maps.apple.com/?daddr=$lat,$lng')
+    : Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$lat,$lng');
 
 class DetailScreen extends StatefulWidget {
   const DetailScreen({super.key, required this.event});
@@ -153,7 +159,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
                   icon: Icon(Icons.directions_outlined, size: 19, color: p.ink),
                   label: const Text('Como chegar'),
-                  onPressed: () => launchUrl(Uri.parse('https://www.google.com/maps/dir/?api=1&destination=${e.venue.lat},${e.venue.lng}'), mode: LaunchMode.externalApplication),
+                  onPressed: () => launchUrl(directions(e.venue.lat!, e.venue.lng!), mode: LaunchMode.externalApplication),
                 ),
               ),
             ],

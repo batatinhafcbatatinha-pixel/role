@@ -32,9 +32,6 @@ String dayGroup(DateTime start, DateTime now) {
 
 const thisWeek = {'Hoje', 'Amanhã', 'Esta semana', 'Este fim de semana'};
 
-/// The home's list, so that tapping Início while on it goes back to the top.
-final homeScroll = ScrollController();
-
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
@@ -87,7 +84,6 @@ class HomeScreen extends StatelessWidget {
             await Future<void>.delayed(const Duration(milliseconds: 700));
           },
           child: CustomScrollView(
-            controller: homeScroll,
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             slivers: [
               const SliverToBoxAdapter(child: _Header()),
