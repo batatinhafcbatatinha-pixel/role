@@ -1,5 +1,5 @@
 // Football in the city from ESPN's public scoreboard: each league's calendar of match days, then
-// the matches of each coming day in one of the city's stadiums.
+// the matches of each month that has one, in one of the city's stadiums.
 import '../event.dart';
 import '../net.dart';
 import 'source.dart';
@@ -74,7 +74,7 @@ class Futebol implements EventSource {
   @override
   String get name => 'Futebol';
 
-  String _ymd(DateTime d) => d.toUtc().toIso8601String().substring(0, 10).replaceAll('-', '');
+  String _ym(DateTime d) => d.toUtc().toIso8601String().substring(0, 7).replaceAll('-', '');
 
   @override
   Stream<List<Event>> list(Net net) async* {
@@ -82,22 +82,22 @@ class Futebol implements EventSource {
     for (final league in _leagues.keys) {
       final board = await net.json('$_base$league/scoreboard').catchError((_) => null);
       if (board is! Map) continue;
-      final days = <String>{};
+      final months = <String>{}; // "202701": a month comes in one answer
       for (final l in (board['leagues'] as List? ?? [])) {
         for (final c in (l['calendar'] as List? ?? [])) {
           final d = DateTime.tryParse(c is String ? c : (c['startDate'] ?? c['value'] ?? '') as String);
-          if (d != null && d.isAfter(now.subtract(const Duration(days: 1))) && d.isBefore(now.add(const Duration(days: 150)))) days.add(_ymd(d));
+          if (d != null && d.isAfter(now.subtract(const Duration(days: 1))) && d.isBefore(now.add(const Duration(days: 150)))) months.add(_ym(d));
         }
       }
       final out = <Event>[for (final e in (board['events'] as List? ?? [])) ?matchEvent(e, league)];
-      for (final day in days) {
-        final d = await net.json('$_base$league/scoreboard?dates=$day').catchError((_) => null);
+      for (final month in months) {
+        final d = await net.json('$_base$league/scoreboard?dates=$month').catchError((_) => null);
         for (final e in (d is Map ? d['events'] as List? ?? [] : [])) {
           final m = matchEvent(e, league);
           if (m != null) out.add(m);
         }
       }
-      // the board's own matches come again in their day's list: one each
+      // the board's own matches come again in their month's list: one each
       final ids = <String>{};
       yield [for (final e in out) if (e.start.isAfter(now) && ids.add(e.id)) e];
     }

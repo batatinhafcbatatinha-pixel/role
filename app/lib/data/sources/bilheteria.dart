@@ -3,6 +3,7 @@
 // "Endereço: …", the sectors ("Plateia Gold - a partir de R$ 630,00") and the half-price rules.
 import '../event.dart';
 import '../net.dart';
+import '../pages.dart';
 import '../parse.dart';
 import 'source.dart';
 import 'uhuu.dart' show uhuuDate;
@@ -71,17 +72,9 @@ class Bilheteria implements EventSource {
   @override
   Stream<List<Event>> list(Net net) async* {
     final links = bilheteriaLinks(await net.text('$_base/${place.uf}/as/1') ?? '');
-    final batch = <Event>[];
-    for (final p in links) {
-      final html = await net.text('$_base$p').catchError((_) => null);
-      final e = html == null ? null : parseBilheteria(html, '$_base$p');
-      if (e != null && !unwanted(null, e.title)) batch.add(e);
-      if (batch.length == 4) {
-        yield [...batch];
-        batch.clear();
-      }
-    }
-    if (batch.isNotEmpty) yield batch;
+    yield* readPages(net, [for (final p in links) '$_base$p'], (html, u) => [
+          if (parseBilheteria(html, u) case final e? when !unwanted(null, e.title)) e,
+        ]);
   }
 
   @override

@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import '../event.dart';
 import '../net.dart';
+import '../pages.dart';
 import '../parse.dart';
 import 'source.dart';
 import '../place.dart';
@@ -78,17 +79,9 @@ class Ticket360 implements EventSource {
   @override
   Stream<List<Event>> list(Net net) async* {
     final links = t360Links(await net.text(_city) ?? '');
-    final batch = <Event>[];
-    for (final u in links) {
-      final html = await net.text(u).catchError((_) => null);
-      final e = html == null ? null : parseTicket360(html, u);
-      if (e != null && !unwanted(null, e.title)) batch.add(e);
-      if (batch.length == 4) {
-        yield [...batch];
-        batch.clear();
-      }
-    }
-    if (batch.isNotEmpty) yield batch;
+    yield* readPages(net, links, (html, u) => [
+          if (parseTicket360(html, u) case final e? when !unwanted(null, e.title)) e,
+        ]);
   }
 
   @override

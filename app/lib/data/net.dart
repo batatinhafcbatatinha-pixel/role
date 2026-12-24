@@ -7,6 +7,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'pages.dart';
+
 const browserUa = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
 /// Wikimedia limits clients that do not say who they are to about ten calls: name the app and a contact.
 const appUa = 'RoleEventos/0.2 (https://github.com/batatinhafcbatatinha-pixel/role; agenda de eventos)';
@@ -20,6 +22,15 @@ class Net {
 
   /// Every request since the app opened (the last 2000).
   final log = <NetHit>[];
+
+  /// The event pages already read, whether an event is still kept, and the ids of the events that
+  /// stay without their page being read again. The collector sets them for each refresh.
+  PageMemory pages = PageMemory();
+  bool Function(String id) known = (_) => false;
+  final kept = <String>{};
+
+  /// Counts a picture's download with the other requests.
+  void noteImage(Uri u, int status, int ms, int bytes) => _note('IMG', u, status, ms, bytes);
 
   void _note(String method, Uri u, int status, int ms, int bytes) {
     log.add((at: DateTime.now(), method: method, host: u.host, path: u.path, status: status, ms: ms, bytes: bytes));

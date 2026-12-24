@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import '../event.dart';
 import '../net.dart';
+import '../pages.dart';
 import '../parse.dart';
 import 'source.dart';
 import 'uhuu.dart' show uhuuDate;
@@ -75,17 +76,9 @@ class Clube implements EventSource {
     if (cookie == null) throw Exception('Clube do Ingresso: sem sessão');
     final home = await net.text('$_base/', headers: {'Cookie': cookie}) ?? '';
     final paths = {for (final m in RegExp(r'href="(/evento/[a-z0-9-]+)"').allMatches(home)) m[1]!};
-    final batch = <Event>[];
-    for (final p in paths) {
-      final html = await net.text('$_base$p').catchError((_) => null);
-      final e = html == null ? null : parseClube(html, '$_base$p');
-      if (e != null && !unwanted(null, e.title)) batch.add(e);
-      if (batch.length == 4) {
-        yield [...batch];
-        batch.clear();
-      }
-    }
-    if (batch.isNotEmpty) yield batch;
+    yield* readPages(net, [for (final p in paths) '$_base$p'], (html, u) => [
+          if (parseClube(html, u) case final e? when !unwanted(null, e.title)) e,
+        ]);
   }
 
   @override

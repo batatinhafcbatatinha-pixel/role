@@ -11,6 +11,7 @@ import 'data/cinema.dart';
 import 'data/collector.dart';
 import 'data/event.dart';
 import 'data/geo.dart';
+import 'data/images.dart';
 import 'data/net.dart';
 import 'data/parse.dart' show fold;
 import 'data/place.dart';
@@ -57,7 +58,8 @@ class Filters {
 
 class AppState extends ChangeNotifier {
   AppState(this.store) : collector = Collector(store) {
-    cinema = Cinema(collector.net);
+    cinema = Cinema(collector.net, store);
+    ImageFiles.onDownload = collector.net.noteImage;
     place = City.fromJson(store.settings['city']) ?? portoAlegre;
     _events = collector.visible();
   }
@@ -172,6 +174,7 @@ class AppState extends ChangeNotifier {
     place = c;
     store.settings['city'] = c.toJson();
     store.events.clear();
+    store.pages.clear(); // what a page gave was for the other city
     store.updatedAt = null;
     _events = [];
     filters.clear();

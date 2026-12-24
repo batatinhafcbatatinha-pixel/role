@@ -9,6 +9,9 @@ import '../theme.dart';
 import '../widgets/event_card.dart';
 import 'city_screen.dart';
 
+/// What began on an earlier day and still runs: courses, seasons, exhibitions.
+const ongoing = 'Em andamento';
+
 /// Section a date falls in, when the list is in date order: hoje, amanhã, este fim de semana,
 /// esta semana, then by month.
 String dayGroup(DateTime start, DateTime now) {
@@ -16,7 +19,8 @@ String dayGroup(DateTime start, DateTime now) {
   final n = local(now);
   final today = DateTime(n.year, n.month, n.day);
   final days = DateTime(l.year, l.month, l.day).difference(today).inDays;
-  if (days <= 0) return 'Hoje';
+  if (days < 0) return ongoing;
+  if (days == 0) return 'Hoje';
   if (days == 1) return 'Amanhã';
   final toSunday = 7 - n.weekday; // days until this Sunday
   if (days <= toSunday && l.weekday >= DateTime.friday) return 'Este fim de semana';
@@ -25,6 +29,8 @@ String dayGroup(DateTime start, DateTime now) {
   final name = '${m[0].toUpperCase()}${m.substring(1)}';
   return l.year == n.year ? name : '$name de ${l.year}';
 }
+
+const thisWeek = {'Hoje', 'Amanhã', 'Esta semana', 'Este fim de semana'};
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -40,12 +46,29 @@ class HomeScreen extends StatelessWidget {
     if (st.sortBy == SortBy.date) {
       final now = DateTime.now();
       String? last;
-      for (final e in list) {
-        final g = dayGroup(e.start, now);
+      void add(String g, Event e) {
         if (g != last) items.add(g);
         last = g;
         items.add(e);
       }
+
+      // what already runs would fill the top of the list for days: it comes after this week's events
+      final running = [for (final e in list) if (dayGroup(e.start, now) == ongoing) e];
+      var placed = false;
+      void addRunning() {
+        if (placed) return;
+        placed = true;
+        for (final e in running) {
+          add(ongoing, e);
+        }
+      }
+
+      for (final e in list.skip(running.length)) {
+        final g = dayGroup(e.start, now);
+        if (!thisWeek.contains(g)) addRunning();
+        add(g, e);
+      }
+      addRunning();
     } else {
       items.addAll(list);
     }
@@ -127,7 +150,10 @@ class _Header extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              st.refreshing ? 'Atualizando…' : (n == 0 ? 'Eventos da cidade' : '$n eventos'),
+              [
+                if (n > 0) n == 1 ? '1 evento' : '$n eventos',
+                if (st.refreshing) n > 0 ? 'atualizando…' : 'Atualizando…' else if (n == 0) 'Eventos da cidade',
+              ].join(' · '),
               style: TextStyle(fontSize: 14, color: p.muted),
             ),
           ]),
@@ -159,7 +185,7 @@ class _Header extends StatelessWidget {
             st.setSort(v);
           },
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: Text('Ordenar por', style: bold(18, Palette.of(ctx).ink))),
+            Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text('Ordenar por', style: bold(18, Palette.of(ctx).ink))),
             const RadioListTile(value: SortBy.date, title: Text('Data')),
             const RadioListTile(value: SortBy.price, title: Text('Menor preço')),
             RadioListTile(
@@ -306,7 +332,7 @@ class _SearchRowState extends State<_SearchRow> {
               );
           return SafeArea(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 4), child: Text('Filtros', style: bold(18, Palette.of(ctx).ink))),
+              Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 4), child: Text('Filtros', style: bold(18, Palette.of(ctx).ink))),
               sw('Só famosos', 'Artistas, humoristas e times conhecidos', f.famous, (v) => f.famous = v),
               sw('Meia-entrada', null, f.meia, (v) => f.meia = v),
               sw('Ingresso para idosos', null, f.idoso, (v) => f.idoso = v),

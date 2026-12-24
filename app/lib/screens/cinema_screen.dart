@@ -6,11 +6,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../data/cinema.dart';
+import '../data/images.dart';
 import '../data/net.dart' show forEachLimit;
 import '../data/geo.dart' show km;
 import '../format.dart' show money;
 import '../theme.dart';
 import 'city_screen.dart';
+import 'detail_screen.dart' show CollapsedTitle;
 
 /// The films showing in the city's cinemas, as posters. Tapping one shows its sessions by day.
 class CinemaScreen extends StatefulWidget {
@@ -43,10 +45,12 @@ class _CinemaScreenState extends State<CinemaScreen> {
         _cityId = id;
         final list = await st.cinema.movies(id, fresh: fresh);
         // the list names films with no session here: ask each one's days, quietly, and drop those
+        var asked = false;
         unawaited(forEachLimit(list, 4, (m) async {
-          await st.cinema.days(id, m.id);
+          if (st.cinema.hasSessions(id, m.id) == null) asked = true;
+          await st.cinema.days(id, m.id, maxAge: fresh ? const Duration(hours: 1) : const Duration(hours: 12));
           if (mounted) setState(() {});
-        }));
+        }).then((_) => asked ? st.cinema.keep() : null));
         return list;
       } catch (e) {
         if (mounted) setState(() => _error = 'Não consegui ler os cinemas agora. Puxe para tentar de novo.');
@@ -172,13 +176,14 @@ class _Picture extends StatelessWidget {
     final empty = Container(color: p.field, alignment: Alignment.center, child: Icon(icon, color: p.muted, size: 32));
     final u = url;
     if (u == null) return empty;
-    return Image.network(
-      u,
+    return LayoutBuilder(builder: (context, c) => Image(
+      image: ResizeImage(KeptImage(u), width: (c.maxWidth * MediaQuery.devicePixelRatioOf(context)).round()),
       fit: BoxFit.cover,
-      cacheWidth: (MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context)).round(),
+      width: double.infinity,
+      height: double.infinity,
       errorBuilder: (_, _, _) => empty,
       frameBuilder: (_, child, frame, sync) => sync || frame != null ? child : Container(color: p.field),
-    );
+    ));
   }
 }
 
@@ -273,8 +278,9 @@ class _MovieScreenState extends State<MovieScreen> {
       body: CustomScrollView(slivers: [
         SliverAppBar(
           pinned: true,
-          expandedHeight: MediaQuery.sizeOf(context).width / 1.78 + top,
+          expandedHeight: MediaQuery.sizeOf(context).width / 1.78,
           backgroundColor: p.paper,
+          title: CollapsedTitle(m.title),
           leading: Padding(
             padding: const EdgeInsets.all(8),
             child: Material(

@@ -73,8 +73,9 @@ class _DetailScreenState extends State<DetailScreen> {
       body: CustomScrollView(slivers: [
         SliverAppBar(
           pinned: true,
-          expandedHeight: MediaQuery.sizeOf(context).width / eventAspect + top,
+          expandedHeight: MediaQuery.sizeOf(context).width / eventAspect,
           backgroundColor: p.paper,
+          title: CollapsedTitle(e.title),
           leading: Padding(
             padding: const EdgeInsets.all(8),
             child: Material(
@@ -211,6 +212,23 @@ extension on String {
   String ifEmpty(String other) => isEmpty ? other : this;
 }
 
+/// The title in the top bar, only once the picture has scrolled away under it.
+class CollapsedTitle extends StatelessWidget {
+  const CollapsedTitle(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = context.dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
+    final shut = bar != null && bar.currentExtent <= bar.minExtent + 1;
+    return AnimatedOpacity(
+      opacity: shut ? 1 : 0,
+      duration: const Duration(milliseconds: 150),
+      child: ExcludeSemantics(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: bold(17, Palette.of(context).ink))),
+    );
+  }
+}
+
 class _Pin extends StatelessWidget {
   const _Pin(this.p);
   final Palette p;
@@ -263,6 +281,9 @@ class _Prices extends StatelessWidget {
       ('Quilo de alimento', offer(e.solidario, 'Tem'), e.solidario?.note),
       ('PCD', e.pcd == null ? null : (e.pcd!.price != null ? price(e.pcd!.price) : 'Tem'), e.pcd != null ? 'acesso ou desconto informado' : null),
     ];
+    final known = [for (final k in perks) if (k.$2 != null) k];
+    final unknown = [for (final k in perks) if (k.$2 == null) k.$1 == 'PCD' ? k.$1 : k.$1.toLowerCase()];
+    final half = e.sectors.any((s) => s.meia != null);
     final num = TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.ink);
     final head = TextStyle(fontSize: 13, color: p.muted);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -270,7 +291,7 @@ class _Prices extends StatelessWidget {
         Row(children: [
           Expanded(child: Text('Setor', style: head)),
           SizedBox(width: 86, child: Text('Inteira', textAlign: TextAlign.right, style: head)),
-          SizedBox(width: 86, child: Text('Meia', textAlign: TextAlign.right, style: head)),
+          if (half) SizedBox(width: 86, child: Text('Meia', textAlign: TextAlign.right, style: head)),
         ]),
         const SizedBox(height: 6),
         for (final s in e.sectors) ...[
@@ -280,7 +301,7 @@ class _Prices extends StatelessWidget {
             child: Row(children: [
               Expanded(child: Text(s.name, style: TextStyle(fontSize: 15, color: p.ink))),
               SizedBox(width: 86, child: Text(price(s.inteira), textAlign: TextAlign.right, style: num)),
-              SizedBox(width: 86, child: Text(price(s.meia), textAlign: TextAlign.right, style: num.copyWith(color: s.meia == null ? p.muted : p.ink))),
+              if (half) SizedBox(width: 86, child: Text(price(s.meia), textAlign: TextAlign.right, style: num.copyWith(color: s.meia == null ? p.muted : p.ink))),
             ]),
           ),
           for (final o in s.outros)
@@ -299,24 +320,26 @@ class _Prices extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 14),
           child: Text('Os valores por setor estão no site de venda.', style: TextStyle(color: p.muted)),
         ),
-      for (final (label, value, note) in perks)
+      for (final (label, value, note) in known)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Icon(value != null ? Icons.check : Icons.remove, size: 18, color: value != null ? p.tag : p.muted),
+              child: Icon(Icons.check, size: 18, color: p.tag),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: value != null ? p.ink : p.muted)),
+                Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.ink)),
                 if (note != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(note, style: TextStyle(fontSize: 13, color: p.muted))),
               ]),
             ),
-            Text(value ?? 'não informado', style: value == null || value == 'Tem' ? TextStyle(fontSize: 13.5, color: value == null ? p.muted : p.tag, fontWeight: FontWeight.w600) : num),
+            Text(value!, style: value == 'Tem' ? TextStyle(fontSize: 13.5, color: p.tag, fontWeight: FontWeight.w600) : num),
           ]),
         ),
+      if (unknown.isNotEmpty && e.detailed)
+        Text('O site não informa: ${unknown.join(', ')}.', style: TextStyle(fontSize: 13.5, height: 1.4, color: p.muted)),
     ]);
   }
 }

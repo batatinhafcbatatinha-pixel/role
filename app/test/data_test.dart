@@ -13,6 +13,9 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:role/format.dart' show eventWhen;
 import 'package:role/data/geo.dart';
 import 'package:role/data/net.dart';
+import 'package:role/data/images.dart';
+import 'package:role/data/pages.dart';
+import 'package:role/screens/home_screen.dart' show dayGroup, ongoing;
 import 'package:role/data/store.dart';
 import 'package:role/data/merge.dart';
 import 'package:role/data/parse.dart';
@@ -604,6 +607,67 @@ void main() {
     expect([for (final x in s.byKind(night).values.expand((l) => l)) x.time], ['00:01'], reason: 'the 00:01 session is past midnight');
     expect(s.hasComing(DateTime.parse('2026-12-18T01:00:00-03:00')), isFalse);
     expect(comingDays(['2026-12-16', '2026-12-17', '2026-12-18'], DateTime.parse('2026-12-17T10:00:00-03:00')), ['2026-12-17', '2026-12-18']);
+  });
+
+  group('pages already read', () {
+    Event at(String id, Duration ahead) => Event(id: id, title: 'Show $id', category: 'show', start: DateTime.now().add(ahead));
+
+    test('a page is read again only when it may have changed', () {
+      final now = DateTime.now();
+      final m = PageMemory()
+        ..read('longe', [at('a', const Duration(days: 40))], now)
+        ..read('perto', [at('b', const Duration(days: 2))], now)
+        ..read('outra-cidade', [], now);
+      final kept = PageMemory.fromJson(jsonDecode(jsonEncode(m.toJson())));
+      DateTime later(int d) => now.add(Duration(days: d));
+      expect(kept.fresh('longe', (_) => true, later(1)), ['a']);
+      expect(kept.fresh('longe', (_) => true, later(3)), isNull);
+      expect(kept.fresh('longe', (_) => false, later(1)), isNull, reason: 'its event is no longer kept');
+      expect(kept.fresh('perto', (_) => true, later(1)), isNull, reason: 'near: prices and sold out matter');
+      expect(kept.fresh('outra-cidade', (_) => true, later(6)), isEmpty);
+      expect(kept.fresh('outra-cidade', (_) => true, later(7)), isNull);
+      expect(kept.fresh('nunca-lida', (_) => true), isNull);
+      kept.prune(later(31));
+      expect(kept.toJson(), isEmpty);
+    });
+
+    test('known pages are skipped, and one that fails keeps its events', () async {
+      final asked = <String>[];
+      final net = Net(MockClient((r) async {
+        asked.add(r.url.path);
+        return http.Response('', r.url.path == '/cai' ? 403 : 200);
+      }))
+        ..known = (_) => true;
+      net.pages
+        ..read('https://x.com/longe', [at('a', const Duration(days: 40))])
+        ..read('https://x.com/cai', [at('b', const Duration(days: 2))]);
+      final got = await readPages(net, ['https://x.com/longe', 'https://x.com/cai', 'https://x.com/nova'], (_, u) => [at(u, const Duration(days: 9))]).toList();
+      expect(asked, ['/cai', '/nova']);
+      expect(net.kept, {'a', 'b'});
+      expect([for (final b in got) for (final e in b) e.id], ['https://x.com/nova']);
+    });
+  });
+
+  test('pictures: a stable file name, old files and the excess trimmed', () async {
+    expect(ImageFiles.fileName('https://a.com/1.jpg'), ImageFiles.fileName('https://a.com/1.jpg'));
+    expect(ImageFiles.fileName('https://a.com/1.jpg'), isNot(ImageFiles.fileName('https://a.com/2.jpg')));
+    final d = await Directory.systemTemp.createTemp('role_img');
+    addTearDown(() => d.delete(recursive: true));
+    final now = DateTime.now();
+    for (final (name, days) in [('novo', 0), ('meio', 5), ('sobra', 10), ('velho', 40)]) {
+      final f = File('${d.path}/$name');
+      await f.writeAsBytes(List.filled(100, 1));
+      await f.setLastModified(now.subtract(Duration(days: days)));
+    }
+    await ImageFiles.trim(d, limit: 250, now: now);
+    expect({await for (final f in d.list()) f.uri.pathSegments.last}, {'novo', 'meio'});
+  });
+
+  test('what began before today is ongoing, not today', () {
+    final now = DateTime.parse('2026-12-23T15:00:00Z');
+    expect(dayGroup(DateTime.parse('2026-10-30T23:00:00Z'), now), ongoing);
+    expect(dayGroup(DateTime.parse('2026-12-23T12:00:00Z'), now), 'Hoje');
+    expect(dayGroup(DateTime.parse('2026-12-24T22:00:00Z'), now), 'Amanhã');
   });
 }
 

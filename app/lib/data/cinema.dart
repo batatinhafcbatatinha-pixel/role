@@ -4,6 +4,7 @@
 import 'net.dart';
 import 'parse.dart' show fold;
 import 'place.dart';
+import 'store.dart';
 
 const _api = 'https://api-content.ingresso.com/v0';
 
@@ -138,20 +139,25 @@ List<Showing> parseShowings(Object? json) {
 }
 
 class Cinema {
-  Cinema(this.net);
+  Cinema(this.net, [Store? store]) : store = store ?? Store.memory();
   final Net net;
+  final Store store;
 
   List<({String id, String name, String uf})>? _cities;
   final _movies = <String, ({DateTime at, List<Movie> list})>{};
 
   /// Ingresso's id for the city, or null when it has no cinemas there.
   Future<String?> cityId(City c) async {
+    final ids = _kept('ids');
+    if (ids[c.label] case final String id) return id; // it does not change
     _cities ??= [
       for (final s in (await net.json('$_api/states') as List? ?? []))
         for (final x in (s as Map)['cities'] as List? ?? [])
           (id: '${(x as Map)['id']}', name: '${x['name']}', uf: '${x['uf']}'),
     ];
-    return _cities!.where((x) => x.uf == c.uf && fold(x.name) == fold(c.name)).firstOrNull?.id;
+    final id = _cities!.where((x) => x.uf == c.uf && fold(x.name) == fold(c.name)).firstOrNull?.id;
+    if (id != null) ids[c.label] = id;
+    return id;
   }
 
   /// Films showing (or on presale) in the city, kept for an hour.
@@ -170,23 +176,35 @@ class Cinema {
     return list;
   }
 
-  final _days = <String, ({DateTime at, List<String> days})>{};
+  Map<String, Object?> _kept(String what) => (store.cinema[what] ??= <String, Object?>{}) as Map<String, Object?>;
 
-  /// Days with sessions of the film ("2026-12-17"), from today on (in the city's time); kept for an
-  /// hour. The city's list also names films with no session there (their dates answer 404): none.
-  Future<List<String>> days(String cityId, String movieId) async {
+  ({DateTime at, List<String> days})? _keptDays(String key) {
+    final k = _kept('days')[key];
+    return k is Map ? (at: DateTime.fromMillisecondsSinceEpoch(k['at'] as int), days: (k['days'] as List).cast<String>()) : null;
+  }
+
+  /// Forgets the days read more than two days ago, and writes the rest to the phone.
+  Future<void> keep() {
+    final since = DateTime.now().subtract(const Duration(days: 2)).millisecondsSinceEpoch;
+    _kept('days').removeWhere((_, k) => ((k as Map)['at'] as int) < since);
+    return store.save();
+  }
+
+  /// Days with sessions of the film ("2026-12-17"), from today on (in the city's time), asked
+  /// again after [maxAge]. The city's list also names films with no session there (their dates answer 404): none.
+  Future<List<String>> days(String cityId, String movieId, {Duration maxAge = const Duration(hours: 1)}) async {
     final key = '$cityId/$movieId';
-    final kept = _days[key];
-    if (kept != null && DateTime.now().difference(kept.at) < const Duration(hours: 1)) return comingDays(kept.days);
+    final kept = _keptDays(key);
+    if (kept != null && DateTime.now().difference(kept.at) < maxAge) return comingDays(kept.days);
     final d = await net.json('$_api/sessions/city/$cityId/event/$movieId/dates?partnership=home', tries: 2);
     final days = [for (final x in d is List ? d : const []) '${(x as Map)['date']}'];
-    _days[key] = (at: DateTime.now(), days: days);
+    _kept('days')[key] = {'at': DateTime.now().millisecondsSinceEpoch, 'days': days};
     return comingDays(days);
   }
 
   /// Whether the film still has sessions in the city: true, false, or null when not yet asked.
   bool? hasSessions(String cityId, String movieId) {
-    final kept = _days['$cityId/$movieId'];
+    final kept = _keptDays('$cityId/$movieId');
     return kept == null ? null : comingDays(kept.days).isNotEmpty;
   }
 

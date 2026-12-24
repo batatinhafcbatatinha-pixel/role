@@ -14,6 +14,9 @@ class FameRules {
   static const followers = 1000000;
   static const viewsPt = 300;
   static const viewsEn = 2500;
+  /// A name with no article in Portuguese is looked up in English only with this many Deezer fans:
+  /// a foreign act known here has them, a local course or party does not.
+  static const fansForEn = 1000;
 }
 
 const _kinds = {
@@ -104,7 +107,7 @@ class Fame {
     final fans = await _deezer(name);
     if (fans >= FameRules.deezerFans) why = '$fans fãs no Deezer';
     for (final lang in ['pt', 'en']) {
-      if (why != null) break;
+      if (why != null || (lang == 'en' && fans < FameRules.fansForEn)) break;
       final a = await _article(lang, name);
       if (a == null) continue;
       final e = await _entity(a.qid);

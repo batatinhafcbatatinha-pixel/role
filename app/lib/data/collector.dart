@@ -128,6 +128,10 @@ class Collector {
       final seen = <String>{};
       final complete = <String>{};
       failures.clear();
+      net
+        ..pages = (store.pages..prune())
+        ..known = byId.containsKey
+        ..kept.clear();
 
       // 1. listings, all sites at once
       await Future.wait([
@@ -179,6 +183,7 @@ class Collector {
           }(),
       ]);
       if (_cancelled) return;
+      seen.addAll(net.kept); // on pages not read again this time
       // events a site no longer lists were cancelled or sold off: drop them (only for sites that answered)
       store.events.removeWhere((e) => !seen.contains(e.id) && complete.contains(_sourceOf(e)));
       if (complete.isNotEmpty) store.updatedAt = DateTime.now();

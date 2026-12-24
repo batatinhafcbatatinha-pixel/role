@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import '../event.dart';
 import '../net.dart';
+import '../pages.dart';
 import '../parse.dart';
 import '../place.dart';
 import 'source.dart';
@@ -121,18 +122,14 @@ class Ticketmaster implements EventSource {
     final home = await net.text('$_base/') ?? '';
     final cards = tmCards(home);
     if (cards.isEmpty) throw Exception('Ticketmaster: página sem eventos');
-    final batch = <Event>[];
-    for (final c in cards) {
-      if (otherCity(c.slug)) continue;
-      final html = await net.text('$_base/event/${c.slug}').catchError((_) => null);
-      if (html == null) continue;
-      batch.addAll(parseTicketmaster(html, c.slug, image: c.image).where((e) => !unwanted(null, e.title)));
-      if (batch.length >= 3) {
-        yield [...batch];
-        batch.clear();
-      }
-    }
-    if (batch.isNotEmpty) yield batch;
+    final byUrl = {
+      for (final c in cards)
+        if (!otherCity(c.slug)) '$_base/event/${c.slug}': c,
+    };
+    yield* readPages(net, byUrl.keys, (html, u) => [
+          for (final e in parseTicketmaster(html, byUrl[u]!.slug, image: byUrl[u]!.image))
+            if (!unwanted(null, e.title)) e,
+        ]);
   }
 
   @override

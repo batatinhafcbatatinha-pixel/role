@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../data/event.dart';
+import '../data/images.dart';
 import '../data/place.dart';
 import '../format.dart';
 import '../screens/detail_screen.dart';
@@ -60,7 +61,7 @@ class EventImage extends StatelessWidget {
 
 Widget _image(String url, {required double width, required double height, required BoxFit fit, required int cache, required Widget error, Widget? loading}) {
   // file: pictures only come from the screenshot tests
-  final provider = url.startsWith('file:') ? FileImage(File.fromUri(Uri.parse(url))) as ImageProvider : NetworkImage(url);
+  final provider = url.startsWith('file:') ? FileImage(File.fromUri(Uri.parse(url))) as ImageProvider : KeptImage(url);
   return Image(
     image: ResizeImage.resizeIfNeeded(cache, null, provider),
     width: width,

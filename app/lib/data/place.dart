@@ -69,7 +69,7 @@ List<City> parseCities(String json) {
 /// Cities whose name has every word typed (no accents), capitals and exact starts first.
 List<City> searchCities(List<City> all, String query, {int limit = 60}) {
   final q = fold(query).replaceAll(RegExp(r'\s+'), ' ').trim();
-  if (q.isEmpty) return [for (final c in all) if (c.capital) c]..sort((a, b) => a.name.compareTo(b.name));
+  if (q.isEmpty) return [for (final c in all) if (c.capital) c]..sort((a, b) => fold(a.name).compareTo(fold(b.name)));
   final words = q.split(' ');
   final hits = [
     for (final c in all)
@@ -82,7 +82,7 @@ List<City> searchCities(List<City> all, String query, {int limit = 60}) {
 
   hits.sort((a, b) {
     final r = rank(a).compareTo(rank(b));
-    return r != 0 ? r : a.name.compareTo(b.name);
+    return r != 0 ? r : fold(a.name).compareTo(fold(b.name));
   });
   return hits.take(limit).toList();
 }

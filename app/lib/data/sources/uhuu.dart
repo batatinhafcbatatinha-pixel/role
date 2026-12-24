@@ -2,6 +2,7 @@
 // (title, date, venue with coordinates, starting price, description and ticket rules).
 import '../event.dart';
 import '../net.dart';
+import '../pages.dart';
 import '../parse.dart';
 import 'source.dart';
 import '../place.dart';
@@ -78,17 +79,9 @@ class Uhuu implements EventSource {
         urls.add(m[0]!);
       }
     }
-    final batch = <Event>[];
-    for (final u in urls) {
-      final html = await net.text(u).catchError((_) => null);
-      final e = html == null ? null : parseUhuu(html, u);
-      if (e != null && !unwanted(null, e.title)) batch.add(e);
-      if (batch.length == 4) {
-        yield [...batch];
-        batch.clear();
-      }
-    }
-    if (batch.isNotEmpty) yield batch;
+    yield* readPages(net, urls, (html, u) => [
+          if (parseUhuu(html, u) case final e? when !unwanted(null, e.title)) e,
+        ]);
   }
 
   @override
