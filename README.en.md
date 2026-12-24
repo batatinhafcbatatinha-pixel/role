@@ -41,7 +41,7 @@ Fastix, Ticket360, Bilheteria Digital, Ticket for Fun, football matches in the c
 cinemas, each asked for the chosen city. The municipality list comes from
 [kelvins/municipios-brasileiros](https://github.com/kelvins/municipios-brasileiros) (MIT).
 
-Build: `cd app && flutter test && flutter build apk --release --split-per-abi` (iOS: `flutter build ipa` on a Mac).
+Build: `cd app && flutter test && flutter build apk --release --split-per-abi` (iOS: `BYPASS_PERMISSION_LOCATION_ALWAYS=1 flutter build ipa` on a Mac; location is only used while the app is open).
 
 To check the real sites (events per site, requests, errors and rate limits): `LIVE=1 flutter test test/live_probe_test.dart`
 in `app` (`CITY="Curitiba/PR"` for another city). It takes about 20 minutes: a first full read makes some 1,300 requests, slowly on purpose.

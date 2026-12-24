@@ -65,7 +65,7 @@ Flutter 3.50 ou mais novo.
 cd app
 flutter test
 flutter build apk --release --split-per-abi   # Android
-flutter build ipa                             # iOS (precisa de um Mac)
+BYPASS_PERMISSION_LOCATION_ALWAYS=1 flutter build ipa   # iOS (precisa de um Mac); só usa a localização com o app aberto
 ```
 
 Para conferir os sites de verdade (quantos eventos cada um dá, pedidos, erros e limites de taxa), rode
