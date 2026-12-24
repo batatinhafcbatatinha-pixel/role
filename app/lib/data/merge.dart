@@ -23,13 +23,22 @@ class _Key {
   _Key(Event e)
       : day = localDay(e.start),
         performer = e.performers.isEmpty ? null : fold(e.performers.first),
-        words = tokens(e.title);
+        words = tokens(e.title),
+        sites = {for (final s in e.sources) s.site},
+        start = e.start,
+        venue = fold(e.venue.name).trim();
   final String day;
   final String? performer;
   final Set<String> words;
+  final Set<String> sites;
+  final DateTime start;
+  final String venue;
 
   bool same(_Key b) {
     if (day != b.day) return false;
+    // one site lists an event once: two of its listings are two events (four restaurants' "Ceia de
+    // Natal", the 10h and the 11h session), unless hour and place are the same too
+    if (sites.any(b.sites.contains) && (start != b.start || venue != b.venue)) return false;
     final pa = performer;
     if (pa != null && b.performer != null && pa.length > 3 && pa == b.performer) return true;
     if (words.isEmpty || b.words.isEmpty) return false;
@@ -66,12 +75,13 @@ List<Event> dedupe(List<Event> events) {
     for (final s in e.sources) {
       if (!twin.sources.any((t) => t.url == s.url || t.site == s.site)) twin.sources.add(s);
     }
+    keys[at].sites.addAll(key.sites);
     twin.image ??= e.image;
     if (!twin.timeKnown && e.timeKnown) {
       twin
         ..start = e.start
         ..timeKnown = true;
-      keys[at] = _Key(twin); // its day may have moved
+      keys[at] = _Key(twin); // its day may have moved; its sites come along
     }
     if (twin.description.isEmpty && e.description.isNotEmpty) twin.description = e.description;
     if (!twin.venue.located && e.venue.located) twin.venue = Venue.fromJson(e.venue.toJson());
